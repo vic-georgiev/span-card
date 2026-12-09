@@ -1,37 +1,20 @@
 import { INTEGRATION_DOMAIN } from "../constants.js";
 import { resolveAndAssignAreas } from "../core/area-resolver.js";
+import { isConnectionLost } from "../core/entry-load.js";
+import type { EntryLoad } from "../core/entry-load.js";
+import { subscribeEntryReloads } from "../core/entry-reload.js";
+import type { ConfigEntrySummary } from "../core/entry-reload.js";
 import { RetryManager } from "../core/retry-manager.js";
 import { isPositiveInteger, measuresOutsidePanel, positionRange } from "../helpers/layout.js";
 import { t } from "../i18n.js";
-import type { HomeAssistant, PanelTopology, PanelDevice, DiscoveryResult, Circuit, CircuitEntities } from "../types.js";
-
-// ── HA registry response shapes (internal) ─────────────────────────────────
-
-interface DeviceRegistryEntry {
-  id: string;
-  name?: string;
-  name_by_user?: string;
-  config_entry_id?: string;
-  identifiers?: [string, string][];
-  via_device_id?: string | null;
-  sw_version?: string;
-  model?: string;
-}
-
-interface EntityRegistryEntry {
-  entity_id: string;
-  device_id?: string;
-  unique_id: string;
-  platform?: string;
-}
+import { fetchSpanEntryIds } from "../core/panel-devices.js";
+import { deviceName } from "../core/registry-types.js";
+import type { DeviceRegistryEntry } from "../core/registry-types.js";
+import type { HomeAssistant, PanelTopology, DiscoveryResult, Circuit } from "../types.js";
 
 // ── Primary discovery via custom WebSocket API ───────────────────────────────
 
-export async function discoverTopology(hass: HomeAssistant, deviceId: string | undefined, retry?: RetryManager | null): Promise<DiscoveryResult> {
-  if (!deviceId) {
-    throw new Error(t("card.device_not_found"));
-  }
-
+export async function discoverTopology(hass: HomeAssistant, deviceId: string, retry?: RetryManager | null): Promise<DiscoveryResult> {
   const topologyMsg = { type: `${INTEGRATION_DOMAIN}/panel_topology`, device_id: deviceId };
   const topology = retry ? await retry.callWS<PanelTopology>(hass, topologyMsg, { errorId: "fetch:topology" }) : await hass.callWS<PanelTopology>(topologyMsg);
 
@@ -45,15 +28,27 @@ export async function discoverTopology(hass: HomeAssistant, deviceId: string | u
   const devices = retry
     ? await retry.callWS<DeviceRegistryEntry[]>(hass, devicesMsg, { errorId: "fetch:topology" })
     : await hass.callWS<DeviceRegistryEntry[]>(devicesMsg);
-  // Found by the device topology names rather than the id the card holds: they
-  // differ when the card was configured before Home Assistant 2026.8, whose split
-  // of shared devices left the old id naming no device in this list.
-  const panelDeviceId = topology.panel_device_id ?? deviceId;
-  const panelDevice = deviceToPanelDevice(devices.find(d => d.id === panelDeviceId));
 
+  labelCircuitsByDevice(topology.circuits, devices);
   await resolveAndAssignAreas(hass, topology);
 
-  return { topology, panelDevice, panelSize };
+  return { topology, panelSize };
+}
+
+/**
+ * Label each circuit by its own device, where its record names one the device
+ * list holds and that device has a name. The record's `name` is the circuit's
+ * name in the SPAN app; the device's is the one Home Assistant shows, the
+ * user's rename of the device first. A record that names no device, as from an
+ * integration that predates circuit devices, keeps the name it came with.
+ */
+function labelCircuitsByDevice(circuits: Record<string, Circuit>, devices: DeviceRegistryEntry[]): void {
+  const deviceById = new Map(devices.map(d => [d.id, d]));
+  for (const circuit of Object.values(circuits)) {
+    const device = circuit.device_id ? deviceById.get(circuit.device_id) : undefined;
+    const name = device ? deviceName(device) : "";
+    if (name) circuit.name = name;
+  }
 }
 
 // ── Backward-compatible panel size derivation ────────────────────────────────
@@ -69,184 +64,145 @@ function panelSizeFromCircuits(circuits: Record<string, Circuit>): number {
   return maxTab > 0 ? maxTab + (maxTab % 2) : 0;
 }
 
-// ── The panel's config entry ─────────────────────────────────────────────────
+// ── Waiting for the panel's config entry to load ─────────────────────────────
 
 /**
- * The config entry that owns the panel: the one topology names, else the panel
- * device's own. Topology is asked first because it answers even when the card
- * holds an id from before Home Assistant 2026.8 and so found no device; the
- * device is the fallback for topology built by entity discovery, which names none.
+ * What `config/device_registry/list_composite_splits` answers, of the fields
+ * read here: for each device id Home Assistant 2026.8 retired as it split a
+ * device that several config entries shared into one device per entry, the
+ * ids of the devices it split it into.
  */
-export function panelConfigEntryId(topology: PanelTopology | null, panelDevice: PanelDevice | null): string | null {
-  return topology?.config_entry_id ?? panelDevice?.config_entry_id ?? null;
-}
-
-// ── Map device registry entry to PanelDevice ─────────────────────────────────
-
-function deviceToPanelDevice(entry: DeviceRegistryEntry | undefined): PanelDevice | null {
-  if (!entry) return null;
-  return {
-    id: entry.id,
-    name: entry.name,
-    name_by_user: entry.name_by_user,
-    config_entry_id: entry.config_entry_id,
-    identifiers: entry.identifiers,
-    via_device_id: entry.via_device_id,
-    sw_version: entry.sw_version,
-    model: entry.model,
-  };
-}
-
-// ── Fallback discovery from entity registry ──────────────────────────────────
-
-const POWER_SUFFIX = "_power";
+type CompositeSplits = Record<string, { split_ids: string[] }>;
 
 /**
- * The circuit id in a circuit power sensor's unique id, null for any other
- * sensor. The unique id is `span_{serial}_{circuit id}_power`, the serial
- * lower-cased, and the circuit id is opaque: everything between that prefix
- * and the suffix, `_` included. Where the unique id does not start with the
- * panel's serial, the serial is taken to be its second `_` segment.
+ * The config entry of the integration's that owns the panel `deviceId` names;
+ * null where none does. The device registry list says which entry owns each
+ * device, and `config_entries/get` which entries are the integration's
+ * (`fetchSpanEntryIds`). An id saved before Home Assistant 2026.8 names no
+ * device in the list where that release split the device it named, as it did
+ * a panel a helper had linked itself to, giving each split a new id; the
+ * composite splits list names the splits, and the panel is the one the
+ * integration's entry owns, as the integration resolves the old id itself.
+ * Where no entry of the integration's owns the device or a split of it, the
+ * device is no panel the integration answers. Each list answers every
+ * logged-in user, and no handler has a path that refuses, so this rejects only
+ * where the connection is lost.
  */
-function circuitIdOfPowerSensor(uniqueId: string, serial: string): string | null {
-  if (!uniqueId.endsWith(POWER_SUFFIX)) return null;
-  const prefix = `span_${serial.toLowerCase()}_`;
-  const circuitId = serial && uniqueId.startsWith(prefix) ? uniqueId.slice(prefix.length, -POWER_SUFFIX.length) : uniqueId.split("_").slice(2, -1).join("_");
-  return circuitId || null;
+async function owningEntryId(hass: HomeAssistant, deviceId: string): Promise<string | null> {
+  const [devices, spanEntryIds] = await Promise.all([hass.callWS<DeviceRegistryEntry[]>({ type: "config/device_registry/list" }), fetchSpanEntryIds(hass)]);
+  const spanOwnerOf = (id: string): string | null => {
+    const entryId = devices.find(d => d.id === id)?.config_entry_id;
+    return entryId !== undefined && spanEntryIds.has(entryId) ? entryId : null;
+  };
+  if (devices.some(d => d.id === deviceId)) return spanOwnerOf(deviceId);
+  const split = (await hass.callWS<CompositeSplits>({ type: "config/device_registry/list_composite_splits" }))[deviceId];
+  if (!split) return null;
+  return split.split_ids.map(spanOwnerOf).find(entryId => entryId !== null) ?? null;
 }
 
-export async function discoverEntitiesFallback(hass: HomeAssistant, deviceId: string | undefined, retry?: RetryManager | null): Promise<DiscoveryResult> {
-  const devicesMsg = { type: "config/device_registry/list" };
-  const entitiesMsg = { type: "config/entity_registry/list" };
-  const [devices, entities] = await Promise.all([
-    retry ? retry.callWS<DeviceRegistryEntry[]>(hass, devicesMsg, { errorId: "fetch:topology" }) : hass.callWS<DeviceRegistryEntry[]>(devicesMsg),
-    retry ? retry.callWS<EntityRegistryEntry[]>(hass, entitiesMsg, { errorId: "fetch:topology" }) : hass.callWS<EntityRegistryEntry[]>(entitiesMsg),
-  ]);
+/** What a wait for a panel's config entry hears of the entry (`subscribePanelEntryLoads`). */
+export interface PanelEntryWatch {
+  /** The entry reached `loaded`, one already loaded as the subscription starts included. */
+  onLoaded: () => void;
+  /**
+   * Where the entry stands (`entryLoadOf`): reported as the subscription starts,
+   * and again as that changes; null where the panel has no entry, as once its
+   * entry is removed, or where no entry of the integration's owns the device.
+   * Only an entry known to be the panel's is reported.
+   */
+  onStatus: (load: EntryLoad | null) => void;
+}
 
-  const panelDevice = deviceToPanelDevice(devices.find(d => d.id === deviceId));
-  if (!panelDevice) return { topology: null, panelDevice: null, panelSize: 0 };
+/**
+ * Call `onLoaded` whenever the config entry of the panel `deviceId` names
+ * reaches `loaded`, one already loaded as the subscription starts included, so
+ * an entry that loaded between a failed discovery (`isRefusedUntilEntryLoads`)
+ * and this subscription is not missed, and `onStatus` with where that entry
+ * stands. The entry is the one of the integration's that owns the panel's
+ * device (`owningEntryId`); where none does, `onStatus` hears null at once and
+ * nothing is subscribed. Where the lookup is refused for a lost connection,
+ * the owner is looked up again once the connection is back
+ * (`subscribeUntilOwnerKnown`). Resolves to the unsubscribe function.
+ *
+ * Nothing here watches the connection. home-assistant-js-websocket holds a
+ * subscription asked for while the socket is down until it reconnects, from
+ * 9.8.0 (9.7.1 never sent one), and replays every subscription after each
+ * reconnect, its first batch a re-seed that reports each loaded entry. Every
+ * Home Assistant from 2026.11.0, the first the integration supports, pins
+ * home-assistant-js-websocket 9.8.0, so a wait started across a restart ends
+ * once the entry loads, without a click.
+ */
+export async function subscribePanelEntryLoads(hass: HomeAssistant, deviceId: string, watch: PanelEntryWatch): Promise<() => Promise<void>> {
+  let owner: string | null;
+  try {
+    owner = await owningEntryId(hass, deviceId);
+  } catch (err) {
+    if (!isConnectionLost(err)) throw err;
+    return subscribeUntilOwnerKnown(hass, deviceId, watch);
+  }
+  return subscribeForOwner(hass, owner, watch);
+}
 
-  const allEntities = entities.filter(e => e.device_id === deviceId);
-  const subDevices = devices.filter(d => d.via_device_id === deviceId);
-  const subDeviceIds = new Set(subDevices.map(d => d.id));
-  const subEntities = entities.filter(e => e.device_id !== undefined && subDeviceIds.has(e.device_id));
+/**
+ * Wait for the loads of `owner`, hearing where it stands; or, where no entry of
+ * the integration's owns the panel (null), say the panel has none, and wait for
+ * nothing.
+ */
+function subscribeForOwner(hass: HomeAssistant, owner: string | null, { onLoaded, onStatus }: PanelEntryWatch): Promise<() => Promise<void>> {
+  if (owner === null) {
+    onStatus(null);
+    return Promise.resolve(async () => {});
+  }
+  const accept = (entry: ConfigEntrySummary): boolean => entry.entry_id === owner;
+  return subscribeEntryReloads(hass, accept, () => onLoaded(), { initialIsReseed: true, onStatus: (_entryId, load) => onStatus(load) });
+}
 
-  let serial = "";
-  if (panelDevice.identifiers) {
-    for (const pair of panelDevice.identifiers) {
-      // Identifier pairs are [domain, value]. Skip malformed shapes rather
-      // than silently indexing past the end.
-      if (!Array.isArray(pair) || pair.length < 2) continue;
-      const [domain, value] = pair;
-      if (domain === INTEGRATION_DOMAIN && typeof value === "string") {
-        serial = value;
-      }
+/**
+ * Wait for the loads of any of the integration's entries, the owner of
+ * `deviceId` not to be had for a lost connection, and look the owner up again as
+ * the subscription's batch of the current entries comes. Asked for while the
+ * connection is down, the subscription is held until it is back, so that batch
+ * comes over a live connection. Once the lookup answers, wait for the owner's
+ * entry alone (`subscribeForOwner`), whose own first batch says where it stands;
+ * a lookup the connection is lost for again waits for the next batch. Resolves
+ * to an unsubscribe function for whichever subscription then holds the wait.
+ */
+async function subscribeUntilOwnerKnown(hass: HomeAssistant, deviceId: string, watch: PanelEntryWatch): Promise<() => Promise<void>> {
+  let stopped = false;
+  let looking = false;
+  let current: Promise<() => Promise<void>>;
+  const lookAgain = async (): Promise<void> => {
+    if (looking) return;
+    looking = true;
+    let owner: string | null;
+    try {
+      owner = await owningEntryId(hass, deviceId);
+    } catch (err) {
+      looking = false;
+      if (!isConnectionLost(err)) throw err;
+      return;
     }
-  }
-
-  const circuits: Record<string, Circuit> = {};
-  const devName = panelDevice.name_by_user ?? panelDevice.name ?? "";
-
-  for (const ent of [...allEntities, ...subEntities]) {
-    const state = hass.states[ent.entity_id];
-    if (!state) continue;
-    const attrs = state.attributes;
-    const tabsAttr = attrs.tabs;
-    if (typeof tabsAttr !== "string" || !tabsAttr.startsWith("tabs [")) continue;
-
-    const content = tabsAttr.slice(6, -1);
-    let tabs: number[];
-    if (content.includes(":")) {
-      tabs = content.split(":").map(Number);
-    } else {
-      tabs = [Number(content)];
-    }
-    if (!tabs.every(Number.isFinite)) continue;
-
-    // A circuit's sensors all carry its tabs; its power sensor alone stands for it.
-    const circuitUuid = circuitIdOfPowerSensor(ent.unique_id, serial);
-    if (!circuitUuid) continue;
-
-    let displayName = (typeof attrs.friendly_name === "string" ? attrs.friendly_name : undefined) ?? ent.entity_id;
-    if (displayName.endsWith(" Power")) displayName = displayName.slice(0, -" Power".length);
-    if (devName && displayName.startsWith(devName + " ")) {
-      displayName = displayName.slice(devName.length + 1);
-    }
-
-    const base = ent.entity_id.replace(/^sensor\./, "").replace(/_power$/, "");
-
-    const voltage = typeof attrs.voltage === "number" ? attrs.voltage : tabs.length === 2 ? 240 : 120;
-
-    const circuitEntities: CircuitEntities = {
-      power: ent.entity_id,
-      switch: `switch.${base}_breaker`,
-      breaker_rating: `sensor.${base}_breaker_rating`,
-    };
-
-    circuits[circuitUuid] = {
-      tabs,
-      name: displayName,
-      voltage,
-      device_type: typeof attrs.device_type === "string" ? attrs.device_type : "circuit",
-      relay_state: typeof attrs.relay_state === "string" ? attrs.relay_state : "UNKNOWN",
-      is_user_controllable: true,
-      breaker_rating_a: null,
-      entities: circuitEntities,
-    };
-  }
-
-  let panelSize = 0;
-  for (const ent of allEntities) {
-    const state = hass.states[ent.entity_id];
-    if (state && isPositiveInteger(state.attributes.panel_size)) {
-      panelSize = state.attributes.panel_size;
-      break;
-    }
-  }
-  if (!panelSize) {
-    panelSize = panelSizeFromCircuits(circuits);
-  }
-  if (!panelSize) {
-    throw new Error(t("card.panel_size_error"));
-  }
-
-  const subDeviceMap: Record<string, { name: string; type: string; entities: Record<string, { domain: string; original_name: string }> }> = {};
-
-  for (const sub of subDevices) {
-    const subEnts = entities.filter(e => e.device_id === sub.id);
-    const modelLower = (sub.model ?? "").toLowerCase();
-    const isBess = modelLower.includes("battery") || (sub.identifiers ?? []).some(p => p[1].toLowerCase().includes("bess"));
-    const isEvse = modelLower.includes("drive") || (sub.identifiers ?? []).some(p => p[1].toLowerCase().includes("evse"));
-
-    const entMap: Record<string, { domain: string; original_name: string }> = {};
-    for (const e of subEnts) {
-      const domainPart = e.entity_id.split(".")[0];
-      const subState = hass.states[e.entity_id];
-      const friendlyName = subState?.attributes?.friendly_name;
-      entMap[e.entity_id] = {
-        domain: domainPart ?? "",
-        original_name: typeof friendlyName === "string" ? friendlyName : e.entity_id,
-      };
-    }
-
-    subDeviceMap[sub.id] = {
-      name: sub.name_by_user ?? sub.name ?? "",
-      type: isBess ? "bess" : isEvse ? "evse" : "unknown",
-      entities: entMap,
-    };
-  }
-
-  const topology: PanelTopology = {
-    serial,
-    firmware: panelDevice.sw_version ?? "",
-    panel_size: panelSize,
-    device_id: deviceId,
-    device_name: panelDevice.name_by_user ?? panelDevice.name ?? t("header.default_name"),
-    circuits,
-    sub_devices: subDeviceMap,
+    if (stopped) return;
+    const before = current;
+    current = subscribeForOwner(hass, owner, watch);
+    await (
+      await before
+    )();
   };
-
-  await resolveAndAssignAreas(hass, topology);
-
-  return { topology, panelDevice, panelSize };
+  current = subscribeEntryReloads(
+    hass,
+    entry => entry.domain === INTEGRATION_DOMAIN,
+    () => watch.onLoaded(),
+    {
+      initialIsReseed: true,
+      onSeed: () => void lookAgain(),
+    }
+  );
+  await current;
+  return async () => {
+    stopped = true;
+    await (
+      await current
+    )();
+  };
 }

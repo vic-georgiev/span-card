@@ -1,8 +1,89 @@
 # Changelog
 
-## Unreleased
+**This card is no longer distributed through HACS:** SPAN Panel 2.0.5 and later ships it, 0.8.8 is the last release HACS can install, and
+[Installation](README.md#installation) says how to remove a HACS copy.
 
-- spanos3/r202639/03 batch 2: the panel view shows more of this firmware's data.
+## 0.12.1
+
+### Fixed
+
+- **While Home Assistant is starting, or keeps retrying a panel it can't reach, the SPAN Panel card and the sidebar dashboard say they're waiting for the panel
+  and show it as soon as it's ready.** Before, the card said "Unable to connect to SPAN Panel" until you pressed Retry, and the sidebar showed errors,
+  monitoring as off, or no favorites.
+- **When a panel can't start because it needs you to sign in again, needs Home Assistant restarted, or is disabled, the card and the sidebar dashboard now say
+  so and what to do, and show the panel once it starts.** Before, the card said "Unable to connect to SPAN Panel" and the sidebar "SPAN Panel integration is not
+  loaded".
+- **A SPAN Panel card left on a dashboard after you remove its panel now says it can't connect, and the sidebar dashboard says when you have no SPAN Panel.**
+  Before, the card was blank and the sidebar showed "Panel device not found. Check device_id in card config."
+- **After a panel reloads, for example when you change its options, the card and the sidebar dashboard show its monitoring again.** Before, anything opened
+  during the reload could show monitoring as off until you opened it again.
+- **The sidebar dashboard's list of panels updates once the connection to Home Assistant comes back.** Before, a panel added, removed or renamed while the
+  connection was down stayed listed as it was.
+- **The Monitoring tab's Event Bus help now says what the `span_panel_current_alert` event is for, and links to the full list of its fields.** Before, it showed
+  a bare list of field names.
+
+## 0.12.0
+
+### Added
+
+- **The card picker suggests the SPAN Panel card, set up for the right panel, when you pick any of that panel's entities**, those of its circuits, battery,
+  chargers and solar devices included.
+- **The dashboard editor offers a SPAN Panel section under Community sections**, which holds the panel's card at the section's full width.
+
+### Fixed
+
+- **The card editor and the sidebar dashboard list each panel once**, where a panel that a helper was linked to before Home Assistant 2026.8 appeared a second
+  time and that second entry did not load.
+- **For a user who is not an administrator, the card shows each battery, charger and solar device once**, where one that a helper was linked to before Home
+  Assistant 2026.8 could appear a second time.
+- **For a user who may not operate a panel, its breaker switches, priority selects and Enable Switches are shown disabled with the reason**, where a breaker
+  switch they changed was refused and went on showing the change.
+- **The side panel's switches are drawn in the colors of Home Assistant's own switches**, and in a theme's switch colors where it sets them.
+
+### Changed
+
+- **For a user who is not an administrator, the Monitoring tab and each circuit's Monitoring section show monitoring read-only**, with every setting still in
+  view and a note saying only an administrator can change it.
+
+## 0.11.0
+
+### Added
+
+- **On panels other than MAIN 32, the panel view draws the breaker positions the panel reports**, so every breaker appears in its place even where the positions
+  do not start at 1.
+- **Circuits that share one breaker's meter, such as a tandem's, are drawn as one slot** with each circuit's name and rating, one reading and one switch, and
+  are counted once in the site total.
+- **A meter with no breaker space, such as a remote current transformer, is drawn in a Meters strip above the grid** with its import and export, and is left out
+  of the circuits' total.
+- **A circuit the panel marks as solar is drawn and totalled as generation.**
+- **On MAIN 32, a tandem's other breaker rating, copied from the SPAN app, can be entered in the Monitoring tab's Rating column or in a circuit's Monitoring
+  section**, beside the panel's own rating, so current monitoring judges that space against both breakers together; instructions above the table say what to
+  copy.
+- **On MAIN 32, the second breaker rating the SPAN app shows for a circuit across two spaces, such as the 30 in 20-30A, can be entered in the Monitoring tab's
+  Rating column or the circuit's Monitoring section**, and is kept without being applied because the panel reports only the average of its two legs, with a
+  recommendation and a button to turn monitoring off for that circuit.
+- **What current monitoring judges a circuit against is shown in its Monitoring section and in a Rating column on the Monitoring tab**, marked where it comes
+  from ratings you copied.
+- **Every open view redraws when copied ratings change**, whether the change came from the dashboard, another browser or a service call.
+- **Circuits are found on their own devices under the panel**, as SPAN Panel 2.3.0 creates them, and are labelled by the device's name, with your rename in Home
+  Assistant taking precedence.
+
+### Fixed
+
+- **A panel that reports its size as 0 loads**, taking its size from its circuits.
+- **With current monitoring off, the dashboard no longer shows a summary of 0 monitored circuits.**
+- **A circuit's utilization is colored and counted against that circuit's own monitoring thresholds**, so one set above 100%, such as a tandem judged as its
+  pair, no longer shows as an alert below them.
+- **Current charts draw their limit lines at the circuit's own monitoring thresholds**, with the axis fitted to the highest line and reading, instead of at 80%
+  and 100% of the breaker rating.
+- **Threshold and duration fields in the side panel and the Monitoring tab save when you press Enter or leave them**, and only a whole number in their range, so
+  stepping or scrolling a field no longer saves every value it passes through and an emptied field no longer saves 0.
+- **A circuit's name shows as written in its side panel's title**, so a name containing &, < or > no longer appears as `&amp;` and the like.
+- **The battery tile shows its power, charge and energy for users who are not administrators**, which it could not find before.
+
+### Changed
+
+- **Notification targets in the alert settings are labelled as Home Assistant labels them**, so a notify entity you renamed shows its device's name in front.
 
 ## 0.9.6
 

@@ -1,4 +1,5 @@
 import { discoverTopology } from "../card/card-discovery.js";
+import { AWAITING_LOAD, isRefusedUntilEntryLoads } from "../core/entry-load.js";
 import { escapeHtml } from "../helpers/sanitize.js";
 import { errorText } from "../helpers/error-text.js";
 import { positionRange, positionRowCount, type PositionRange } from "../helpers/layout.js";
@@ -12,6 +13,7 @@ import { DashboardController } from "../core/dashboard-controller.js";
 import { observeFold } from "../core/truncation-fold.js";
 import { CARD_STYLES } from "../card/card-styles.js";
 import "../core/side-panel.js";
+import type { ErrorStore } from "../core/error-store.js";
 import type { HomeAssistant, CardConfig, PanelTopology } from "../types.js";
 
 export interface PanelFavoriteInfo {
@@ -21,7 +23,7 @@ export interface PanelFavoriteInfo {
 }
 
 export class DashboardTab {
-  private readonly _ctrl = new DashboardController();
+  private readonly _ctrl: DashboardController;
   private _container: HTMLElement | null = null;
   private _onGearClick: ((ev: Event) => void) | null = null;
   private _onToggleClick: ((ev: Event) => void) | null = null;
@@ -43,8 +45,9 @@ export class DashboardTab {
     this._ctrl.hass = val;
   }
 
-  set errorStore(store: import("../core/error-store.js").ErrorStore | null) {
-    this._ctrl.errorStore = store;
+  /** `errorStore` is the sidebar dashboard's, which shows what fails in the tab. */
+  constructor(errorStore: ErrorStore) {
+    this._ctrl = new DashboardController(errorStore);
   }
 
   /**
@@ -56,14 +59,21 @@ export class DashboardTab {
     this._ctrl.setPanelFavorites(info);
   }
 
-  /** Render the panel's grid; answers the topology it rendered, or null when it showed an error instead. */
+  /**
+   * Render the panel's grid; answers the topology it rendered, or null when it
+   * showed an error instead. Where the topology, or then the monitoring status,
+   * is not available until the panel's config entry loads
+   * (`isRefusedUntilEntryLoads`, `MonitoringStatusCache.awaitingLoad`) it draws
+   * nothing and answers `AWAITING_LOAD`, for the dashboard to say what the wait
+   * says.
+   */
   async render(
     container: HTMLElement,
     hass: HomeAssistant,
     deviceId: string,
     config: CardConfig,
     configEntryId?: string | null
-  ): Promise<PanelTopology | null> {
+  ): Promise<PanelTopology | null | typeof AWAITING_LOAD> {
     this.stop();
     this._ctrl.reset();
     this._ctrl.showMonitoring = true;
@@ -77,22 +87,24 @@ export class DashboardTab {
       positions = positionRange(topology, result.panelSize);
       if (!positions) throw new Error(t("card.topology_error"));
     } catch (err) {
+      if (isRefusedUntilEntryLoads(err)) return AWAITING_LOAD;
       container.innerHTML = `<p style="color:var(--error-color);">${escapeHtml(errorText(err))}</p>`;
       return null;
     }
 
     this._ctrl.init(topology, config, hass, configEntryId ?? null);
     await this._ctrl.monitoringCache.fetch(hass, configEntryId ?? null);
+    if (this._ctrl.monitoringCache.awaitingLoad) return AWAITING_LOAD;
     await this._ctrl.fetchAndBuildHorizonMaps();
 
     const totalRows = positionRowCount(positions);
     const monitoringStatus = this._ctrl.monitoringCache.status;
 
-    const headerHTML = buildHeaderHTML(topology!, config);
+    const headerHTML = buildHeaderHTML(topology, config);
     const monitoringSummaryHTML = buildMonitoringSummaryHTML(monitoringStatus);
-    const gridHTML = buildGridHTML(topology!, positions, hass, config, monitoringStatus);
-    const subDevHTML = buildSubDevicesHTML(topology!, hass, config, { showFavorites: this._ctrl.showFavorites });
-    const metersHTML = buildMetersStripHTML(topology!, hass, config);
+    const gridHTML = buildGridHTML(topology, positions, hass, config, monitoringStatus);
+    const subDevHTML = buildSubDevicesHTML(topology, hass, config, { showFavorites: this._ctrl.showFavorites });
+    const metersHTML = buildMetersStripHTML(topology, hass, config);
 
     container.innerHTML = `
       <style>${CARD_STYLES}</style>
@@ -154,6 +166,21 @@ export class DashboardTab {
       foldClass: "is-folded",
     });
     return topology;
+  }
+
+  /** Drop the monitoring status cached for this tab, so the next read asks the integration again. */
+  invalidateMonitoring(): void {
+    this._ctrl.monitoringCache.invalidate();
+  }
+
+  /** Redraw the circuit side panel left open in this tab after a rating change on `entryId` naming `circuitIds` (null for any). */
+  async refreshSidePanel(entryId: string, topology: PanelTopology, circuitIds: ReadonlySet<string> | null = null): Promise<void> {
+    if (this._container) await this._ctrl.refreshCircuitSidePanel(this._container, entryId, topology, circuitIds);
+  }
+
+  /** Give a circuit side panel left open on `entryId` the access `topology`, fetched again, gives (`refreshCircuitControlAccess`). */
+  refreshSidePanelControlAccess(entryId: string, topology: PanelTopology): void {
+    if (this._container) this._ctrl.refreshCircuitControlAccess(this._container, entryId, topology);
   }
 
   stop(): void {

@@ -110,6 +110,9 @@ export const CARD_STYLES: string = `
     color: var(--primary-text-color);
     opacity: 0.85;
   }
+  .favorites-panel-card .controls-note {
+    margin: 2px 0 6px;
+  }
   .favorites-panel-card .panel-stats {
     gap: 10px 20px;
   }
@@ -214,6 +217,23 @@ export const CARD_STYLES: string = `
   .switches-disabled .toggle-pill {
     opacity: 0.3;
     pointer-events: none;
+  }
+  /* The slider where the user may operate none of the view's controls: dimmed, and never armed. */
+  .slide-confirm.slide-confirm-forbidden {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .slide-confirm.slide-confirm-forbidden .slide-confirm-knob {
+    cursor: not-allowed;
+  }
+  /* Its note, saying why: on a line of its own under the panel's name, or under each panel's name in the Favorites stats grid. */
+  .controls-note {
+    margin: 0;
+    font-size: 0.8em;
+    color: var(--secondary-text-color, #727272);
+  }
+  .panel-identity .controls-note {
+    flex-basis: 100%;
   }
   .unit-toggle {
     display: inline-flex;
@@ -330,6 +350,39 @@ export const CARD_STYLES: string = `
     white-space: nowrap;
     border: 1px solid color-mix(in srgb, var(--span-accent) 25%, transparent);
     flex-shrink: 0;
+  }
+
+  /* The pencil that marks a rating from a copied package, a button so a tap or a key can show what it says. */
+  .rating-user-set {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    min-height: 24px;
+    margin-left: 2px;
+    padding: 0 2px;
+    border: none;
+    border-radius: 3px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 400;
+    line-height: inherit;
+    cursor: help;
+  }
+  .rating-user-set:focus-visible {
+    outline: 2px solid var(--primary-color, #03a9f4);
+    outline-offset: 1px;
+  }
+  .rating-copied-note {
+    display: block;
+    margin-top: 2px;
+    font-size: 0.85em;
+    color: var(--secondary-text-color, #727272);
+    white-space: normal;
+  }
+  .rating-copied-note[hidden] {
+    display: none;
   }
 
   .circuit-name {
@@ -467,6 +520,15 @@ export const CARD_STYLES: string = `
   }
   /* Locked switches dim every pill to 0.3; an inert one stays dimmer still. */
   .switches-disabled .toggle-pill.toggle-unavailable {
+    opacity: 0.2;
+  }
+  /* A switch the user may not operate: the relay state is still shown, and the
+     pill, titled with why, sends nothing. Dimmer still while the switches are locked. */
+  .toggle-pill.toggle-forbidden {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .switches-disabled .toggle-pill.toggle-forbidden {
     opacity: 0.2;
   }
 

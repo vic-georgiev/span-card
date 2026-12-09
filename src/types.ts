@@ -1,3 +1,6 @@
+import type { CARD_CONFIG_TYPE } from "./constants.js";
+import type { DeviceRegistryEntry, EntityDisplayEntry } from "./core/registry-types.js";
+
 // -- Home Assistant types (subset used by this project) --
 
 export interface HassEntity {
@@ -8,22 +11,58 @@ export interface HassEntity {
   last_updated: string;
 }
 
+/** Home Assistant's frontend translator: a key and its placeholders to text, "" where it holds no such key. */
+export type LocalizeFunc = (key: string, values?: Record<string, string | number>) => string;
+
+/**
+ * One part of a name the frontend's `formatEntityName` composes: the entity's own name, the name of its device, of
+ * that device's parent, of its area or its floor, or a literal text.
+ */
+export type EntityNameItem = { type: "entity" | "device" | "parent_device" | "area" | "floor" } | { type: "text"; text: string };
+
 export interface HomeAssistant {
   states: Record<string, HassEntity>;
+  /** The enabled entities of the entity registry, by entity id. */
+  entities?: Record<string, EntityDisplayEntry>;
+  /** The device registry, by device id, a child device's entry completed from its parent's. */
+  devices?: Record<string, DeviceRegistryEntry>;
   services: Record<string, Record<string, unknown>>;
   language: string;
   user?: { is_admin: boolean };
   callService: (domain: string, service: string, data?: Record<string, unknown>, target?: Record<string, unknown>) => Promise<void>;
   callWS: <T = unknown>(msg: Record<string, unknown>) => Promise<T>;
   formatEntityState?: (entity: HassEntity) => string;
-  connection?: {
-    subscribeEvents: (callback: () => void, event: string) => Promise<() => void>;
+  /**
+   * The frontend's entity naming: the parts `items` asks for, in that order, joined by a space or `separator`.
+   * The frontend also accepts a call without items and answers it from the state's attributes; the card always
+   * names the parts it wants, so the items are required here.
+   */
+  formatEntityName?: (stateObj: HassEntity, items: EntityNameItem[], options?: { separator?: string }) => string;
+  /** The frontend's translator for the strings it has loaded; "" for a key it does not hold. */
+  localize?: LocalizeFunc;
+  /** Load a backend translation category, as the frontend does, resolving to a translator that holds it. */
+  loadBackendTranslation?: (category: string, integration?: string | string[], configFlow?: boolean) => Promise<LocalizeFunc>;
+  /** The frontend's websocket connection, which every Home Assistant it hands a card, a panel or a strategy carries. */
+  connection: {
+    subscribeEvents: <T = unknown>(callback: (event: T) => void, event: string) => Promise<() => void>;
     /** home-assistant-js-websocket's: replays the subscription on reconnect, and the unsubscribe stays valid. */
     subscribeMessage: <T>(callback: (message: T) => void, subscribeMessage: Record<string, unknown>) => Promise<() => Promise<void>>;
   };
 }
 
 // -- SPAN topology types --
+
+/**
+ * The form a circuit's copy of a package from the SPAN app takes: the other breaker of a package in one space, or of
+ * one across two spaces.
+ */
+export type PackageRatingsForm = "one_space" | "two_spaces";
+
+/**
+ * What the integration does with a stored copy: judges the circuit against it, waits on a value not yet arrived, or
+ * keeps it without applying it, the panel reporting only the average of a two-space circuit's legs.
+ */
+export type PackageRatingsState = "applies" | "pending" | "averaged_legs";
 
 export interface CircuitEntities {
   power?: string;
@@ -34,10 +73,39 @@ export interface CircuitEntities {
 }
 
 export interface Circuit {
+  /**
+   * The circuit's label. The integration sends its name in the SPAN app; discovery replaces that with the name of
+   * the circuit's device where it has one, which is what Home Assistant shows and carries the user's rename.
+   */
   name: string;
   tabs: number[];
   entities: CircuitEntities;
+  /**
+   * The circuit's own device, a child of the panel's, by its registry id. Null where the circuit has none; absent
+   * from an integration that predates circuit devices.
+   */
+  device_id?: string | null;
+  /** The panel's own breaker rating; null when it publishes none. */
   breaker_rating_a?: number | null;
+  /**
+   * What monitoring judges the circuit against: both breakers of the package copied from the SPAN app where it
+   * applies, else the panel's rating; null where nothing is judged.
+   */
+  monitoring_rating_a?: number | null;
+  /** True when `monitoring_rating_a` comes from the package the user copied. */
+  monitoring_rating_user_set?: boolean;
+  /**
+   * The package's breaker ratings the user copied from the SPAN app, in its order, the first the panel's; kept while
+   * it waits on a value not yet arrived. Null where there is none; absent from an integration that predates them.
+   */
+  package_ratings_a?: number[] | null;
+  /**
+   * Which form of copy the circuit takes, as the integration decides it; null where it takes none. Absent from an
+   * integration that predates forms.
+   */
+  package_ratings_form?: PackageRatingsForm | null;
+  /** What the integration does with the stored copy; null where none is stored. Absent from an integration that predates states. */
+  package_ratings_state?: PackageRatingsState | null;
   device_type?: string;
   relay_state?: string;
   relay_state_target?: string;
@@ -166,23 +234,64 @@ export interface PanelTopology {
   panel_device_id?: string;
   /** The config entry that owns the panel. */
   config_entry_id?: string;
+  /**
+   * Whether the integration takes package ratings on this panel at all: false where the panel publishes each circuit
+   * of a multi-load breaker with its own rating. Absent from an integration that predates package ratings, which has
+   * no service to take them, so the editor is offered only where this is true.
+   */
+  monitoring_rating_offered?: boolean;
+  /**
+   * Each group of circuits that share a meter, by the key its members carry in `shared_meter_group`. A group with no
+   * record here, as from an integration that predates the map, falls back to its members' ratings added up.
+   */
+  shared_meter_groups?: Record<string, SharedMeterGroup>;
+  /**
+   * Whether the user who asked may operate the panel's controls, its relays and shedding priorities, by the rule the
+   * integration's control gate enforces. Absent from an integration that predates it, where the card takes the
+   * controls as operable (`controlAccess`).
+   */
+  control_access?: ControlAccessWire;
 }
 
-export interface PanelDevice {
-  id: string;
-  name?: string;
-  name_by_user?: string;
-  /** The one config entry that owns the device (Home Assistant 2026.8+). */
-  config_entry_id?: string;
-  identifiers?: [string, string][];
-  via_device_id?: string | null;
-  sw_version?: string;
-  model?: string;
+/**
+ * Why the integration lets a user operate none of a panel's controls, as its gate decides, first that applies: control is
+ * switched off in the panel's options (`control_disabled`), only an administrator may operate it (`admin_only`), or the
+ * user's Home Assistant permissions do not let them control the panel's entities (`read_only`).
+ */
+export type ControlBlock = "control_disabled" | "admin_only" | "read_only";
+
+/** `control_access` as the integration sends it in `panel_topology`. */
+export interface ControlAccessWire {
+  /** Whether the user may operate the panel's controls: the authority, whatever `reason` says. */
+  may_operate: boolean;
+  /** Why not, where the user may not; null otherwise. A value the card does not know reads as null (`controlAccess`). */
+  reason: string | null;
 }
 
+/** Whether a user may operate a panel's controls, and why not where not, as the card reads it (`controlAccess`). */
+export interface ControlAccess {
+  readonly mayOperate: boolean;
+  readonly reason: ControlBlock | null;
+}
+
+/**
+ * One shared meter as the integration rates and judges it. The ratings are capacities the integration computes, what
+ * the group's heaviest space can carry, so the card reads them and adds nothing up itself; null where unknown. The
+ * monitoring fields are absent from an integration that predates monitoring ratings.
+ */
+export interface SharedMeterGroup {
+  members: string[];
+  breaker_rating_a: number | null;
+  monitoring_rating_a?: number | null;
+  monitoring_rating_user_set?: boolean;
+}
+
+/** A SPAN panel's device registry entry, or the sidebar's stand-in for one: its Favorites choice. */
+export type PanelDevice = DeviceRegistryEntry;
+
+/** A panel's topology as `discoverTopology` reads it from `panel_topology`, and the panel's size in breaker spaces. */
 export interface DiscoveryResult {
-  topology: PanelTopology | null;
-  panelDevice: PanelDevice | null;
+  topology: PanelTopology;
   panelSize: number;
 }
 
@@ -262,6 +371,20 @@ export interface CardConfig {
   tab_style?: "text" | "icon";
 }
 
+/**
+ * How much of a grid section's width a card takes: a number of the section's
+ * columns, or `"full"` for all of them however wide the section is.
+ */
+export interface GridOptions {
+  columns?: number | "full";
+}
+
+/** The card as a dashboard's config holds it: its type beside its own options, and its place in a grid section. */
+export interface DashboardCardConfig extends CardConfig {
+  type: typeof CARD_CONFIG_TYPE;
+  grid_options?: GridOptions;
+}
+
 // -- Chart & history types --
 
 export interface HistoryPoint {
@@ -303,13 +426,27 @@ export type FavoriteKind = "circuit" | "sub_device";
  * Favorites pseudo-panel to route per-target service calls back to the
  * correct SPAN panel/config entry after aggregating across panels.
  */
-export interface FavoriteRef {
+interface FavoriteRefBase {
   panelDeviceId: string;
   kind: FavoriteKind;
   /** Real circuit uuid (kind ``circuit``) or HA device id (kind ``sub_device``). */
   targetId: string;
   configEntryId: string | null;
 }
+
+/** A favorited circuit's origin, with whether the user may operate the controls of the panel it came from. */
+export interface FavoriteCircuitRef extends FavoriteRefBase {
+  kind: "circuit";
+  controlAccess: ControlAccess;
+}
+
+/** A favorited sub-device's origin; a sub-device has no relay or priority to operate. */
+export interface FavoriteSubDeviceRef extends FavoriteRefBase {
+  kind: "sub_device";
+}
+
+/** A favorite's origin, told apart by `kind`: a circuit's carries its panel's control access, which the compiler requires of every one built. */
+export type FavoriteRef = FavoriteCircuitRef | FavoriteSubDeviceRef;
 
 /**
  * Merged topology for the Favorites pseudo-panel. Circuits and
@@ -320,6 +457,11 @@ export interface FavoriteRef {
  */
 export interface FavoritesTopology extends PanelTopology {
   _favoriteRefs: Record<string, FavoriteRef>;
+}
+
+/** Whether `topology` is the Favorites view's, merged from several panels, each circuit and sub-device with its ref. */
+export function isFavoritesTopology(topology: PanelTopology): topology is FavoritesTopology {
+  return "_favoriteRefs" in topology;
 }
 
 // -- Graph settings --
@@ -339,6 +481,23 @@ export interface GraphSettings {
 
 export interface MonitoringPointInfo {
   name?: string;
+  /**
+   * The monitored point this entry's judgement is: the group's key for every member of a shared meter, else the
+   * circuit's own id. Absent from an integration that predates it.
+   */
+  point_id?: string;
+  /** The panel's own breaker rating (for a shared meter, the group's capacity over those ratings); null when it publishes none. */
+  breaker_rating_a?: number | null;
+  /** What monitoring judges this point against; null when nothing is judged. */
+  monitoring_rating_a?: number | null;
+  /** True when `monitoring_rating_a` comes from a package the user copied; always false for the mains. */
+  monitoring_rating_user_set?: boolean;
+  /** The package the user copied from the SPAN app for this circuit; null for none, a shared meter and the mains. */
+  package_ratings_a?: number[] | null;
+  /** Which form of copy the circuit takes; null where it takes none, a shared meter and the mains. Absent from an older integration. */
+  package_ratings_form?: PackageRatingsForm | null;
+  /** What the integration does with the stored copy; null where none is stored. Absent from an older integration. */
+  package_ratings_state?: PackageRatingsState | null;
   monitoring_enabled?: boolean;
   /** Null while the circuit has no current reading or no breaker rating. */
   utilization_pct?: number | null;
@@ -365,6 +524,11 @@ export interface MonitoringGlobalSettings {
 
 export interface MonitoringStatusResponse {
   enabled?: boolean;
+  /**
+   * Whether the integration takes package ratings on this panel, as the topology's `monitoring_rating_offered` says.
+   * Absent from an integration that predates it, which offers none.
+   */
+  monitoring_rating_offered?: boolean;
   global_settings?: MonitoringGlobalSettings;
   circuits?: Record<string, MonitoringPointInfo>;
   mains?: Record<string, MonitoringPointInfo>;
@@ -377,6 +541,8 @@ export interface CallServiceResponse {
 export interface MonitoringStatus {
   circuits?: Record<string, MonitoringPointInfo>;
   mains?: Record<string, MonitoringPointInfo>;
+  /** The panel's global settings, from one panel's answer; absent where statuses of several panels are merged. */
+  global_settings?: MonitoringGlobalSettings;
 }
 
 // -- Graph horizon preset --

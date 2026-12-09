@@ -1,8 +1,11 @@
 {
+  "can_export_history": false,
+  "can_rename": false,
   "circuits": {
     "circuit-1": {
       "always_on": false,
       "breaker_rating_a": 35.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-1",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_hvac_breaker_rating",
@@ -14,13 +17,25 @@
         "select": "select.span_panel_hvac_circuit_priority",
         "switch": "switch.span_panel_hvac_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 35.0,
+      "monitoring_rating_user_set": false,
       "name": "HVAC",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 40,
       "priority": "OFF_GRID",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "OPEN",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -34,6 +49,7 @@
     "circuit-12": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-12",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_kitchen_sink_garbage_disposal_breaker_rating",
@@ -45,13 +61,25 @@
         "select": "select.span_panel_kitchen_sink_garbage_disposal_circuit_priority",
         "switch": "switch.span_panel_kitchen_sink_garbage_disposal_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 15.0,
+      "monitoring_rating_user_set": false,
       "name": "Kitchen Sink Garbage Disposal",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 47,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -64,6 +92,7 @@
     "circuit-13": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-13",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_dishwasher_breaker_rating",
@@ -75,13 +104,25 @@
         "select": "select.span_panel_dishwasher_circuit_priority",
         "switch": "switch.span_panel_dishwasher_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 15.0,
+      "monitoring_rating_user_set": false,
       "name": "Dishwasher",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 46,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -94,6 +135,7 @@
     "circuit-14": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-14",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_main_office_fam_tv_breaker_rating",
@@ -105,13 +147,25 @@
         "select": "select.span_panel_main_office_fam_tv_circuit_priority",
         "switch": "switch.span_panel_main_office_fam_tv_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 15.0,
+      "monitoring_rating_user_set": false,
       "name": "Main Office & Fam TV",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 43,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -124,6 +178,7 @@
     "circuit-15": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-15",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_basement_outlets_french_door_wall_breaker_rating",
@@ -135,13 +190,25 @@
         "select": "select.span_panel_basement_outlets_french_door_wall_circuit_priority",
         "switch": "switch.span_panel_basement_outlets_french_door_wall_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 15.0,
+      "monitoring_rating_user_set": false,
       "name": "Basement Outlets French Door Wall",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 43,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -154,6 +221,7 @@
     "circuit-16": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-16",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_basement_lights_outlets_breaker_rating",
@@ -165,13 +233,25 @@
         "select": "select.span_panel_basement_lights_outlets_circuit_priority",
         "switch": "switch.span_panel_basement_lights_outlets_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 20.0,
+      "monitoring_rating_user_set": false,
       "name": "Basement / Lights & Outlets",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 43,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -184,6 +264,7 @@
     "circuit-17": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-17",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_utility_room_breaker_rating",
@@ -195,13 +276,25 @@
         "select": "select.span_panel_utility_room_circuit_priority",
         "switch": "switch.span_panel_utility_room_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 20.0,
+      "monitoring_rating_user_set": false,
       "name": "Utility Room",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 37,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -214,6 +307,7 @@
     "circuit-18": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-18",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_hood_breaker_rating",
@@ -225,13 +319,25 @@
         "select": "select.span_panel_hood_circuit_priority",
         "switch": "switch.span_panel_hood_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 20.0,
+      "monitoring_rating_user_set": false,
       "name": "Hood",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": false,
+      "powerup_rank": 44,
       "priority": "UNKNOWN",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -244,6 +350,7 @@
     "circuit-19": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-19",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_basement_lights_outlets_breaker_rating_2",
@@ -255,13 +362,25 @@
         "select": "select.span_panel_basement_lights_outlets_circuit_priority_2",
         "switch": "switch.span_panel_basement_lights_outlets_breaker_2"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 20.0,
+      "monitoring_rating_user_set": false,
       "name": "Basement / Lights & Outlets",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 43,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -274,6 +393,7 @@
     "circuit-2": {
       "always_on": false,
       "breaker_rating_a": 30.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-2",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_heat_pump_water_heater_breaker_rating",
@@ -285,13 +405,25 @@
         "select": "select.span_panel_heat_pump_water_heater_circuit_priority",
         "switch": "switch.span_panel_heat_pump_water_heater_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 30.0,
+      "monitoring_rating_user_set": false,
       "name": "Heat Pump Water Heater",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 9,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -305,6 +437,7 @@
     "circuit-21": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-21",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_electric_infared_sauna_breaker_rating",
@@ -316,13 +449,25 @@
         "select": "select.span_panel_electric_infared_sauna_circuit_priority",
         "switch": "switch.span_panel_electric_infared_sauna_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 20.0,
+      "monitoring_rating_user_set": false,
       "name": "Electric Infared Sauna",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 17,
       "priority": "OFF_GRID",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -335,6 +480,7 @@
     "circuit-22": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-22",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_main_office_dedicated_outlets_breaker_rating",
@@ -346,13 +492,25 @@
         "select": "select.span_panel_main_office_dedicated_outlets_circuit_priority",
         "switch": "switch.span_panel_main_office_dedicated_outlets_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 20.0,
+      "monitoring_rating_user_set": false,
       "name": "Main Office Dedicated Outlets",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 37,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -365,6 +523,7 @@
     "circuit-23": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-23",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_bidet_outlets_basement_main_floor_breaker_rating",
@@ -376,13 +535,25 @@
         "select": "select.span_panel_bidet_outlets_basement_main_floor_circuit_priority",
         "switch": "switch.span_panel_bidet_outlets_basement_main_floor_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 20.0,
+      "monitoring_rating_user_set": false,
       "name": "Bidet Outlets Basement & Main Floor",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 5,
       "priority": "OFF_GRID",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -395,6 +566,7 @@
     "circuit-24": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-24",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_dining_room_lights_outlets_breaker_rating",
@@ -406,13 +578,25 @@
         "select": "select.span_panel_dining_room_lights_outlets_circuit_priority",
         "switch": "switch.span_panel_dining_room_lights_outlets_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 20.0,
+      "monitoring_rating_user_set": false,
       "name": "Dining room / Lights & Outlets",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 43,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -425,6 +609,7 @@
     "circuit-25": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-25",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_kitchen_fr_door_isle_alt_outlets_breaker_rating",
@@ -436,13 +621,25 @@
         "select": "select.span_panel_kitchen_fr_door_isle_alt_outlets_circuit_priority",
         "switch": "switch.span_panel_kitchen_fr_door_isle_alt_outlets_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 20.0,
+      "monitoring_rating_user_set": false,
       "name": "Kitchen fr. door & Isle Alt. Outlets",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 37,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -455,6 +652,7 @@
     "circuit-26": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-26",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_furnace_breaker_rating",
@@ -466,13 +664,25 @@
         "select": "select.span_panel_furnace_circuit_priority",
         "switch": "switch.span_panel_furnace_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 15.0,
+      "monitoring_rating_user_set": false,
       "name": "Furnace",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 20,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "OPEN",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -485,6 +695,7 @@
     "circuit-27": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-27",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_bed_2_shared_bath_lights_outlets_breaker_rating",
@@ -496,13 +707,25 @@
         "select": "select.span_panel_bed_2_shared_bath_lights_outlets_circuit_priority",
         "switch": "switch.span_panel_bed_2_shared_bath_lights_outlets_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 15.0,
+      "monitoring_rating_user_set": false,
       "name": "Bed 2 & Shared Bath Lights & Outlets",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 43,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -515,6 +738,7 @@
     "circuit-28": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-28",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_primary_bedroom_lights_outlets_breaker_rating",
@@ -526,13 +750,25 @@
         "select": "select.span_panel_primary_bedroom_lights_outlets_circuit_priority",
         "switch": "switch.span_panel_primary_bedroom_lights_outlets_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 15.0,
+      "monitoring_rating_user_set": false,
       "name": "Primary bedroom / Lights & Outlets",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 43,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -545,6 +781,7 @@
     "circuit-3": {
       "always_on": false,
       "breaker_rating_a": 40.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-3",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_electric_double_oven_breaker_rating",
@@ -556,13 +793,25 @@
         "select": "select.span_panel_electric_double_oven_circuit_priority",
         "switch": "switch.span_panel_electric_double_oven_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 40.0,
+      "monitoring_rating_user_set": false,
       "name": "Electric Double-Oven",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 30,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -576,6 +825,7 @@
     "circuit-30": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-30",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_primary_bath_closets_breaker_rating",
@@ -587,13 +837,25 @@
         "select": "select.span_panel_primary_bath_closets_circuit_priority",
         "switch": "switch.span_panel_primary_bath_closets_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 15.0,
+      "monitoring_rating_user_set": false,
       "name": "Primary Bath & Closets",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 43,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -606,6 +868,7 @@
     "circuit-31": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-31",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_smoke_co_detectors_breaker_rating",
@@ -617,13 +880,25 @@
         "select": "select.span_panel_smoke_co_detectors_circuit_priority",
         "switch": "switch.span_panel_smoke_co_detectors_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 15.0,
+      "monitoring_rating_user_set": false,
       "name": "Smoke/CO Detectors",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 51,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -636,6 +911,7 @@
     "circuit-32": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-32",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_basement_outlets_exit_door_wall_breaker_rating",
@@ -647,13 +923,25 @@
         "select": "select.span_panel_basement_outlets_exit_door_wall_circuit_priority",
         "switch": "switch.span_panel_basement_outlets_exit_door_wall_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 15.0,
+      "monitoring_rating_user_set": false,
       "name": "Basement Outlets exit door wall",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 37,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -666,6 +954,7 @@
     "circuit-33": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-33",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_living_room_lights_outlets_breaker_rating",
@@ -677,13 +966,25 @@
         "select": "select.span_panel_living_room_lights_outlets_circuit_priority",
         "switch": "switch.span_panel_living_room_lights_outlets_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 15.0,
+      "monitoring_rating_user_set": false,
       "name": "Living room / Lights & Outlets",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 43,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -696,6 +997,7 @@
     "circuit-34": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-34",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_sump_pump_breaker_rating",
@@ -707,13 +1009,25 @@
         "select": "select.span_panel_sump_pump_circuit_priority",
         "switch": "switch.span_panel_sump_pump_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 15.0,
+      "monitoring_rating_user_set": false,
       "name": "Sump Pump",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 23,
       "priority": "OFF_GRID",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -726,6 +1040,7 @@
     "circuit-35": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-35",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_kitchen_lights_breaker_rating",
@@ -737,13 +1052,25 @@
         "select": "select.span_panel_kitchen_lights_circuit_priority",
         "switch": "switch.span_panel_kitchen_lights_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 15.0,
+      "monitoring_rating_user_set": false,
       "name": "Kitchen / Lights",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 43,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -756,6 +1083,7 @@
     "circuit-36": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-36",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_security_system_breaker_rating",
@@ -767,13 +1095,25 @@
         "select": "select.span_panel_security_system_circuit_priority",
         "switch": "switch.span_panel_security_system_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 15.0,
+      "monitoring_rating_user_set": false,
       "name": "Security system",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 53,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -786,6 +1126,7 @@
     "circuit-37": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-37",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_refrigerator_breaker_rating",
@@ -797,13 +1138,25 @@
         "select": "select.span_panel_refrigerator_circuit_priority",
         "switch": "switch.span_panel_refrigerator_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 20.0,
+      "monitoring_rating_user_set": false,
       "name": "Refrigerator",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 38,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -816,6 +1169,7 @@
     "circuit-38": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-38",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_freezer_breaker_rating",
@@ -827,13 +1181,25 @@
         "select": "select.span_panel_freezer_circuit_priority",
         "switch": "switch.span_panel_freezer_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 20.0,
+      "monitoring_rating_user_set": false,
       "name": "Freezer",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 38,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -846,6 +1212,7 @@
     "circuit-4": {
       "always_on": false,
       "breaker_rating_a": 30.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-4",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_laundry_room_breaker_rating",
@@ -857,13 +1224,25 @@
         "select": "select.span_panel_laundry_room_circuit_priority",
         "switch": "switch.span_panel_laundry_room_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 30.0,
+      "monitoring_rating_user_set": false,
       "name": "Laundry Room",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 24,
       "priority": "OFF_GRID",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -877,6 +1256,7 @@
     "circuit-41": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-41",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_utility_room_dedicated_breaker_rating",
@@ -888,13 +1268,25 @@
         "select": "select.span_panel_utility_room_dedicated_circuit_priority",
         "switch": "switch.span_panel_utility_room_dedicated_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 15.0,
+      "monitoring_rating_user_set": false,
       "name": "Utility Room Dedicated",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 32,
       "priority": "OFF_GRID",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -907,6 +1299,7 @@
     "circuit-48": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-48",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_bedroom_outlets_breaker_rating",
@@ -918,13 +1311,25 @@
         "select": "select.span_panel_bedroom_outlets_circuit_priority",
         "switch": "switch.span_panel_bedroom_outlets_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 20.0,
+      "monitoring_rating_user_set": false,
       "name": "Bedroom / Outlets",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 37,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -937,6 +1342,7 @@
     "circuit-49": {
       "always_on": false,
       "breaker_rating_a": 10.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-49",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_bathroom_outlets_breaker_rating",
@@ -948,13 +1354,25 @@
         "select": "select.span_panel_bathroom_outlets_circuit_priority",
         "switch": "switch.span_panel_bathroom_outlets_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 10.0,
+      "monitoring_rating_user_set": false,
       "name": "Bathroom / Outlets",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 37,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -967,6 +1385,7 @@
     "circuit-5": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-5",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_electric_range_breaker_rating",
@@ -978,13 +1397,25 @@
         "select": "select.span_panel_electric_range_circuit_priority",
         "switch": "switch.span_panel_electric_range_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 20.0,
+      "monitoring_rating_user_set": false,
       "name": "Electric range",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 31,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -997,6 +1428,7 @@
     "circuit-50": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-50",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_kitchen_outlets_breaker_rating_2",
@@ -1008,13 +1440,25 @@
         "select": "select.span_panel_kitchen_outlets_circuit_priority_2",
         "switch": "switch.span_panel_kitchen_outlets_breaker_2"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 15.0,
+      "monitoring_rating_user_set": false,
       "name": "Kitchen / Outlets",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 37,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -1027,6 +1471,7 @@
     "circuit-51": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-51",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_kitchen_lights_breaker_rating_2",
@@ -1038,13 +1483,25 @@
         "select": "select.span_panel_kitchen_lights_circuit_priority_2",
         "switch": "switch.span_panel_kitchen_lights_breaker_2"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 20.0,
+      "monitoring_rating_user_set": false,
       "name": "Kitchen / Lights",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 43,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -1057,6 +1514,7 @@
     "circuit-52": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-52",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_bedroom_lights_breaker_rating",
@@ -1068,13 +1526,25 @@
         "select": "select.span_panel_bedroom_lights_circuit_priority",
         "switch": "switch.span_panel_bedroom_lights_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 15.0,
+      "monitoring_rating_user_set": false,
       "name": "Bedroom / Lights",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 43,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": "circuit-52",
@@ -1087,6 +1557,7 @@
     "circuit-53": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-53",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_bedroom_outlets_breaker_rating_2",
@@ -1098,13 +1569,25 @@
         "select": "select.span_panel_bedroom_outlets_circuit_priority_2",
         "switch": "switch.span_panel_bedroom_outlets_breaker_2"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 15.0,
+      "monitoring_rating_user_set": false,
       "name": "Bedroom / Outlets",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 43,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": "circuit-52",
@@ -1117,6 +1600,7 @@
     "circuit-54": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-54",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_living_room_outlets_breaker_rating",
@@ -1128,13 +1612,25 @@
         "select": "select.span_panel_living_room_outlets_circuit_priority",
         "switch": "switch.span_panel_living_room_outlets_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 20.0,
+      "monitoring_rating_user_set": false,
       "name": "Living room / Outlets",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 43,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": "circuit-54",
@@ -1147,6 +1643,7 @@
     "circuit-55": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-55",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_living_room_lights_breaker_rating",
@@ -1158,13 +1655,25 @@
         "select": "select.span_panel_living_room_lights_circuit_priority",
         "switch": "switch.span_panel_living_room_lights_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 20.0,
+      "monitoring_rating_user_set": false,
       "name": "Living room / Lights",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 43,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": "circuit-54",
@@ -1177,6 +1686,7 @@
     "circuit-56": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-56",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_dining_room_outlets_breaker_rating",
@@ -1188,13 +1698,25 @@
         "select": "select.span_panel_dining_room_outlets_circuit_priority",
         "switch": "switch.span_panel_dining_room_outlets_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 15.0,
+      "monitoring_rating_user_set": false,
       "name": "Dining room / Outlets",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 43,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": "circuit-56",
@@ -1207,6 +1729,7 @@
     "circuit-57": {
       "always_on": false,
       "breaker_rating_a": 10.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-57",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_dining_room_lights_breaker_rating",
@@ -1218,13 +1741,25 @@
         "select": "select.span_panel_dining_room_lights_circuit_priority",
         "switch": "switch.span_panel_dining_room_lights_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 10.0,
+      "monitoring_rating_user_set": false,
       "name": "Dining room / Lights",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 43,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": "circuit-56",
@@ -1237,6 +1772,7 @@
     "circuit-6": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-6",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_microwave_breaker_rating",
@@ -1248,13 +1784,25 @@
         "select": "select.span_panel_microwave_circuit_priority",
         "switch": "switch.span_panel_microwave_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 20.0,
+      "monitoring_rating_user_set": false,
       "name": "Microwave",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 48,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "OPEN",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -1267,6 +1815,7 @@
     "circuit-60": {
       "always_on": false,
       "breaker_rating_a": 60.0,
+      "device_id": null,
       "device_type": "evse",
       "entities": {
         "breaker_rating": "sensor.span_panel_ev_charger_span_drive_breaker_rating",
@@ -1276,13 +1825,25 @@
         "power": "sensor.span_panel_ev_charger_span_drive_power",
         "produced_energy": "sensor.span_panel_ev_charger_span_drive_produced_energy"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 60.0,
+      "monitoring_rating_user_set": false,
       "name": "SPAN Drive",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 1,
       "priority": "OFF_GRID",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -1296,6 +1857,7 @@
     "circuit-7": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-7",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_primary_bath_outlets_breaker_rating",
@@ -1307,13 +1869,25 @@
         "select": "select.span_panel_primary_bath_outlets_circuit_priority",
         "switch": "switch.span_panel_primary_bath_outlets_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 20.0,
+      "monitoring_rating_user_set": false,
       "name": "Primary Bath Outlets",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 37,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -1326,6 +1900,7 @@
     "circuit-8": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-8",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_kitchen_outlets_breaker_rating",
@@ -1337,13 +1912,25 @@
         "select": "select.span_panel_kitchen_outlets_circuit_priority",
         "switch": "switch.span_panel_kitchen_outlets_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 20.0,
+      "monitoring_rating_user_set": false,
       "name": "Kitchen / Outlets",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 37,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -1356,6 +1943,7 @@
     "circuit-9": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "device_id": "xg-6159-74dlx_circuit_circuit-9",
       "device_type": "circuit",
       "entities": {
         "breaker_rating": "sensor.span_panel_family_room_breaker_rating",
@@ -1367,13 +1955,25 @@
         "select": "select.span_panel_family_room_circuit_priority",
         "switch": "switch.span_panel_family_room_breaker"
       },
+      "feeds_role": null,
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "monitoring_rating_a": 15.0,
+      "monitoring_rating_user_set": false,
       "name": "Family Room",
       "outside_panel": false,
+      "package_ratings_a": null,
+      "package_ratings_form": null,
+      "package_ratings_state": null,
+      "powerup_managed": true,
+      "powerup_rank": 43,
       "priority": "NEVER",
       "priority_target": null,
+      "protection_functions": [
+        "OVERCURRENT"
+      ],
+      "relay_requester": "NONE",
       "relay_state": "CLOSED",
       "relay_state_target": null,
       "shared_meter_group": null,
@@ -1385,11 +1985,17 @@
     }
   },
   "config_entry_id": "entry-r202639-e",
+  "control_access": {
+    "may_operate": true,
+    "reason": null
+  },
   "device_id": "xg-6159-74dlx",
   "device_name": "Span Panel",
   "firmware": "spanos3/r202639/03",
   "first_position": 1,
+  "first_space": 1,
   "last_position": 48,
+  "monitoring_rating_offered": false,
   "panel_device_id": "xg-6159-74dlx",
   "panel_entities": {
     "current_power": "sensor.span_panel_current_power",
@@ -1406,7 +2012,37 @@
     "upstream_l2_current": "sensor.span_panel_upstream_l2_current"
   },
   "panel_size": 48,
+  "reserved": [],
   "serial": "xg-6159-74dlx",
+  "shared_meter_groups": {
+    "circuit-52": {
+      "breaker_rating_a": 30.0,
+      "members": [
+        "circuit-52",
+        "circuit-53"
+      ],
+      "monitoring_rating_a": 30.0,
+      "monitoring_rating_user_set": false
+    },
+    "circuit-54": {
+      "breaker_rating_a": 40.0,
+      "members": [
+        "circuit-54",
+        "circuit-55"
+      ],
+      "monitoring_rating_a": 40.0,
+      "monitoring_rating_user_set": false
+    },
+    "circuit-56": {
+      "breaker_rating_a": 25.0,
+      "members": [
+        "circuit-56",
+        "circuit-57"
+      ],
+      "monitoring_rating_a": 25.0,
+      "monitoring_rating_user_set": false
+    }
+  },
   "sub_devices": {
     "xg-6159-74dlx_evse_dt-6692-e9t57": {
       "entities": {

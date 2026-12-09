@@ -1,9 +1,11 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import "../src/core/side-panel.js";
+import { ErrorStore } from "../src/core/error-store.js";
 import { renameDeviceFor } from "../src/helpers/circuit-rename.js";
+import { CONTROLS_OPERABLE } from "../src/core/control-access.js";
 import type { HomeAssistant, PanelTopology } from "../src/types.js";
 
-type SidePanel = HTMLElement & { hass: HomeAssistant; open(config: unknown): void };
+type SidePanel = HTMLElement & { hass: HomeAssistant; errorStore: ErrorStore; open(config: unknown): void };
 type CallWS = HomeAssistant["callWS"];
 
 const mounted: HTMLElement[] = [];
@@ -16,6 +18,7 @@ function mount(callWS: CallWS): SidePanel {
   document.body.appendChild(panel);
   mounted.push(panel);
   panel.hass = { states: {}, services: {}, language: "en", callService: async () => undefined, callWS } as unknown as HomeAssistant;
+  panel.errorStore = new ErrorStore();
   return panel;
 }
 
@@ -23,8 +26,10 @@ function openCircuit(panel: SidePanel, renameDeviceId?: string): void {
   panel.open({
     uuid: "21",
     name: "Kitchen",
-    tabs: [9],
     entities: {},
+    members: [{ uuid: "21", circuit: { name: "Kitchen", tabs: [9] } }],
+    capacityA: null,
+    controlAccess: CONTROLS_OPERABLE,
     monitoringInfo: null,
     graphHorizonInfo: { horizon: "5m", has_override: false, globalHorizon: "5m" },
     renameDeviceId,

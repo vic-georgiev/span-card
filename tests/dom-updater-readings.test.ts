@@ -3,6 +3,7 @@ import { buildPanelStatsHTML } from "../src/core/header-renderer.js";
 import { renderCircuitSlot } from "../src/core/grid-renderer.js";
 import { updateCircuitDOM, updatePanelStatsBlock } from "../src/core/dom-updater.js";
 import type { CardConfig, Circuit, HomeAssistant, PanelTopology } from "../src/types.js";
+import { CONTROLS_OPERABLE } from "../src/core/control-access.js";
 
 const CONFIG = { chart_metric: "power" } as CardConfig;
 const SITE = "sensor.site_power";
@@ -35,7 +36,7 @@ function hassWith(states: Record<string, string>): HomeAssistant {
 function rendered(hass: HomeAssistant): HTMLElement {
   const root = document.createElement("div");
   const slots = Object.entries(CIRCUITS)
-    .map(([uuid, c]) => renderCircuitSlot(uuid, c, c.tabs[0]!, "2", "single", hass, CONFIG, null, "unknown"))
+    .map(([uuid, c]) => renderCircuitSlot(uuid, c, c.tabs[0]!, "2", "single", hass, CONFIG, null, "unknown", CONTROLS_OPERABLE))
     .join("");
   root.innerHTML = buildPanelStatsHTML(topology(), CONFIG) + slots;
   for (const chart of root.querySelectorAll(".chart-container")) chart.remove();
@@ -58,7 +59,7 @@ describe("the header's readings", () => {
     const hass = hassWith({ [SITE]: "unknown", [UPSTREAM]: "unavailable", [DOWNSTREAM]: "unknown", [SOLAR]: "unknown", [BATTERY]: "unavailable" });
     const root = rendered(hass);
 
-    updateCircuitDOM(root, hass, topology(), CONFIG, new Map(), undefined);
+    updateCircuitDOM(root, hass, topology(), CONFIG, new Map(), undefined, null);
 
     for (const name of ["consumption", "upstream", "downstream", "solar", "battery"]) {
       expect(stat(root, name).textContent).toBe("--");
@@ -70,7 +71,7 @@ describe("the header's readings", () => {
     const hass = hassWith({ [SITE]: "0", [UPSTREAM]: "0", [DOWNSTREAM]: "0", [SOLAR]: "0", [BATTERY]: "0" });
     const root = rendered(hass);
 
-    updateCircuitDOM(root, hass, topology(), CONFIG, new Map(), undefined);
+    updateCircuitDOM(root, hass, topology(), CONFIG, new Map(), undefined, null);
 
     for (const name of ["consumption", "upstream", "downstream", "solar"]) {
       expect(stat(root, name).textContent).toBe("0");
@@ -82,7 +83,7 @@ describe("the header's readings", () => {
     const hass = hassWith({ "sensor.a_power": "1000", "sensor.b_power": "unknown", "sensor.c_power": "500" });
     const root = rendered(hass);
 
-    updateCircuitDOM(root, hass, topology(), CONFIG, new Map(), undefined);
+    updateCircuitDOM(root, hass, topology(), CONFIG, new Map(), undefined, null);
 
     expect(stat(root, "consumption").textContent).toBe("1.50");
     expect(stat(root, "consumption").classList.contains("stat-partial")).toBe(true);
@@ -90,9 +91,17 @@ describe("the header's readings", () => {
 
   it("drops the partial mark once every circuit reads", () => {
     const root = rendered(hassWith({}));
-    updateCircuitDOM(root, hassWith({ "sensor.a_power": "1000", "sensor.b_power": "unknown" }), topology(), CONFIG, new Map(), undefined);
+    updateCircuitDOM(root, hassWith({ "sensor.a_power": "1000", "sensor.b_power": "unknown" }), topology(), CONFIG, new Map(), undefined, null);
 
-    updateCircuitDOM(root, hassWith({ "sensor.a_power": "1000", "sensor.b_power": "500", "sensor.c_power": "0" }), topology(), CONFIG, new Map(), undefined);
+    updateCircuitDOM(
+      root,
+      hassWith({ "sensor.a_power": "1000", "sensor.b_power": "500", "sensor.c_power": "0" }),
+      topology(),
+      CONFIG,
+      new Map(),
+      undefined,
+      null
+    );
 
     expect(stat(root, "consumption").textContent).toBe("1.50");
     expect(stat(root, "consumption").classList.contains("stat-partial")).toBe(false);
@@ -102,7 +111,7 @@ describe("the header's readings", () => {
     const hass = hassWith({ "sensor.a_power": "unknown", "sensor.b_power": "unavailable" });
     const root = rendered(hass);
 
-    updateCircuitDOM(root, hass, topology(), CONFIG, new Map(), undefined);
+    updateCircuitDOM(root, hass, topology(), CONFIG, new Map(), undefined, null);
 
     expect(stat(root, "consumption").textContent).toBe("--");
   });
@@ -123,7 +132,7 @@ describe("a slot's reading after an update", () => {
     const slot = root.querySelector('.circuit-slot[data-uuid="a"]')!;
     expect(slot.classList.contains("circuit-producer")).toBe(true);
 
-    updateCircuitDOM(root, hassWith({ "sensor.a_power": "unknown" }), topology(), CONFIG, new Map(), undefined);
+    updateCircuitDOM(root, hassWith({ "sensor.a_power": "unknown" }), topology(), CONFIG, new Map(), undefined, null);
 
     expect(slot.querySelector(".power-value")!.textContent!.trim()).toBe("--");
     expect(slot.classList.contains("circuit-producer")).toBe(false);
@@ -134,10 +143,10 @@ describe("a slot's reading after an update", () => {
     const top = { circuits: { a: withCurrent } } as unknown as PanelTopology;
     const amps = { chart_metric: "current" } as CardConfig;
     const root = document.createElement("div");
-    root.innerHTML = renderCircuitSlot("a", withCurrent, 1, "2", "single", hassWith({ "sensor.a_current": "4" }), amps, null, "unknown");
+    root.innerHTML = renderCircuitSlot("a", withCurrent, 1, "2", "single", hassWith({ "sensor.a_current": "4" }), amps, null, "unknown", CONTROLS_OPERABLE);
     root.querySelector(".chart-container")?.remove();
 
-    updateCircuitDOM(root, hassWith({ "sensor.a_current": "unavailable" }), top, amps, new Map(), undefined);
+    updateCircuitDOM(root, hassWith({ "sensor.a_current": "unavailable" }), top, amps, new Map(), undefined, null);
 
     expect(root.querySelector(".power-value")!.textContent!.trim()).toBe("--");
   });

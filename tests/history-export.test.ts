@@ -1,9 +1,10 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import "../src/core/side-panel.js";
+import { ErrorStore } from "../src/core/error-store.js";
 import { exportRange } from "../src/helpers/history-export.js";
 import type { HomeAssistant, PanelTopology } from "../src/types.js";
 
-type SidePanel = HTMLElement & { hass: HomeAssistant; open(config: unknown): void };
+type SidePanel = HTMLElement & { hass: HomeAssistant; errorStore: ErrorStore; open(config: unknown): void };
 
 const mounted: HTMLElement[] = [];
 afterEach(() => {
@@ -15,6 +16,7 @@ function openPanel(callWS: HomeAssistant["callWS"], canExport: boolean): SidePan
   document.body.appendChild(panel);
   mounted.push(panel);
   panel.hass = { states: {}, services: {}, language: "en", callService: async () => undefined, callWS } as unknown as HomeAssistant;
+  panel.errorStore = new ErrorStore();
   const topology = { can_export_history: canExport, device_id: "dev-16", circuits: {} } as unknown as PanelTopology;
   panel.open({ panelMode: true, topology, graphSettings: null, configEntryId: "entry-16" });
   return panel;

@@ -3,8 +3,8 @@ import { formatCircuitCurrentHTML, formatCircuitPowerHTML } from "../helpers/for
 import { t } from "../i18n.js";
 import { tabToRow, tabToCol, classifyDualTab, measuresOutsidePanel, type PositionRange } from "../helpers/layout.js";
 import { getChartMetric } from "../helpers/chart.js";
-import { meterSlots } from "../helpers/shared-meters.js";
-import { getCircuitMonitoringInfo } from "./monitoring-status.js";
+import { meterSlots, slotRatingLabel } from "../helpers/shared-meters.js";
+import { circuitMonitoringInfo, utilizationClass } from "./monitoring-status.js";
 import {
   circuitCurrentA,
   circuitPowerW,
@@ -19,7 +19,8 @@ import { buildSheddingIconHTML, buildTogglePillHTML } from "./circuit-controls.j
 import { formatPowerHTML } from "../helpers/format.js";
 import { findBatteryLevelEntity } from "../helpers/entity-finder.js";
 import { resolveSubDevicePower, stateWatts } from "../helpers/sub-device-power.js";
-import type { PanelTopology, Circuit, HomeAssistant, CardConfig, MonitoringStatus, MonitoringPointInfo, ReservedBreaker } from "../types.js";
+import { circuitControlAccess } from "./control-access.js";
+import type { PanelTopology, Circuit, HomeAssistant, CardConfig, ControlAccess, MonitoringStatus, MonitoringPointInfo, ReservedBreaker } from "../types.js";
 
 type SlotLayout = "single" | "row-span" | "col-span";
 
@@ -54,7 +55,7 @@ export function buildGridHTML(
   const occupiedTabs = new Set<number>();
 
   // Circuits that share a meter share a space, and are drawn there as one slot.
-  for (const { uuid, circuit, members } of meterSlots(topology.circuits)) {
+  for (const { uuid, circuit, members } of meterSlots(topology)) {
     // A meter outside the panel is drawn in the Meters strip, never in a breaker space.
     if (measuresOutsidePanel(circuit)) continue;
     const tabs = circuit.tabs;
@@ -93,11 +94,11 @@ export function buildGridHTML(
   function lookupMonitoring(entry: TabMapEntry): {
     monInfo: MonitoringPointInfo | null;
     sheddingPriority: string;
+    access: ControlAccess;
   } {
-    const circuitEntityId = entry.circuit.entities?.current ?? entry.circuit.entities?.power;
-    const monInfo = monitoringStatus ? getCircuitMonitoringInfo(monitoringStatus, circuitEntityId ?? "") : null;
+    const monInfo = circuitMonitoringInfo(monitoringStatus, entry.circuit);
     const sheddingPriority = shedPriorityKey(entry.circuit, hass);
-    return { monInfo, sheddingPriority };
+    return { monInfo, sheddingPriority, access: circuitControlAccess(topology, entry.uuid) };
   }
 
   // A row the range starts or ends inside draws only its in-range side.
@@ -126,7 +127,7 @@ export function buildGridHTML(
     }
 
     if (leftEntry && leftEntry.layout === "row-span") {
-      const { monInfo, sheddingPriority } = lookupMonitoring(leftEntry);
+      const { monInfo, sheddingPriority, access } = lookupMonitoring(leftEntry);
       gridHTML += renderCircuitSlot(
         leftEntry.uuid,
         leftEntry.circuit,
@@ -137,6 +138,7 @@ export function buildGridHTML(
         config,
         monInfo,
         sheddingPriority,
+        access,
         leftEntry.members
       );
       gridHTML += rightLabel;
@@ -145,7 +147,7 @@ export function buildGridHTML(
 
     if (!rowsToSkipLeft.has(row)) {
       if (leftEntry && (leftEntry.layout === "col-span" || leftEntry.layout === "single")) {
-        const { monInfo, sheddingPriority } = lookupMonitoring(leftEntry);
+        const { monInfo, sheddingPriority, access } = lookupMonitoring(leftEntry);
         gridHTML += renderCircuitSlot(
           leftEntry.uuid,
           leftEntry.circuit,
@@ -156,6 +158,7 @@ export function buildGridHTML(
           config,
           monInfo,
           sheddingPriority,
+          access,
           leftEntry.members
         );
       } else if (leftReserved) {
@@ -167,7 +170,7 @@ export function buildGridHTML(
 
     if (!rowsToSkipRight.has(row)) {
       if (rightEntry && (rightEntry.layout === "col-span" || rightEntry.layout === "single")) {
-        const { monInfo, sheddingPriority } = lookupMonitoring(rightEntry);
+        const { monInfo, sheddingPriority, access } = lookupMonitoring(rightEntry);
         gridHTML += renderCircuitSlot(
           rightEntry.uuid,
           rightEntry.circuit,
@@ -178,6 +181,7 @@ export function buildGridHTML(
           config,
           monInfo,
           sheddingPriority,
+          access,
           rightEntry.members
         );
       } else if (rightReserved) {
@@ -195,7 +199,8 @@ export function buildGridHTML(
 /**
  * Render a single circuit breaker slot. With more than one member it is the slot
  * of circuits that share a meter: `circuit` is the one it reads and switches
- * through, and each member gives its name and rating.
+ * through, and each member gives its name and rating. `access` says whether the
+ * user may operate its switch (`circuitControlAccess`).
  */
 export function renderCircuitSlot(
   uuid: string,
@@ -207,6 +212,7 @@ export function renderCircuitSlot(
   config: CardConfig,
   monitoringInfo: MonitoringPointInfo | null,
   sheddingPriority: string,
+  access: ControlAccess,
   members: readonly Circuit[] = [circuit],
   inline = false
 ): string {
@@ -217,7 +223,7 @@ export function renderCircuitSlot(
   const presence = switchPresence(circuit, hass);
 
   const shared = members.length > 1;
-  const breakerLabel = shared ? sharedRatingsLabel(members) : singleRatingLabel(circuit.breaker_rating_a);
+  const breakerLabel = slotRatingLabel(members);
   const name = escapeHtml(members.map(member => member.name || t("grid.unknown")).join(" · "));
 
   const showCurrent = getChartMetric(config).entityRole === "current";
@@ -236,8 +242,7 @@ export function renderCircuitSlot(
   let utilizationHTML = "";
   const utilizationPct = circuitUtilizationPct(circuit, hass, monitoringInfo);
   if (utilizationPct !== null) {
-    const utilClass = utilizationPct >= 100 ? "utilization-alert" : utilizationPct >= 80 ? "utilization-warning" : "utilization-normal";
-    utilizationHTML = `<span class="utilization ${utilClass}">${Math.round(utilizationPct)}%</span>`;
+    utilizationHTML = `<span class="utilization ${utilizationClass(utilizationPct, monitoringInfo)}">${Math.round(utilizationPct)}%</span>`;
   }
 
   const stateClasses = getCircuitStateClasses(circuit, monitoringInfo, isOn, isProducer);
@@ -260,7 +265,7 @@ export function renderCircuitSlot(
           <span class="power-value">
             ${valueHTML}
           </span>
-          ${buildTogglePillHTML(isOn, presence, shared && sharesRelay(members))}
+          ${buildTogglePillHTML(isOn, presence, access, shared && sharesRelay(members))}
         </div>
       </div>
       <div class="circuit-status">
@@ -270,16 +275,6 @@ export function renderCircuitSlot(
       <div class="chart-container"></div>
     </div>
   `;
-}
-
-function singleRatingLabel(amps: number | null | undefined): string {
-  return amps ? `${Math.round(amps)}A` : "";
-}
-
-/** Each member's rating, as "15·10 A"; empty while any is unknown. */
-function sharedRatingsLabel(members: readonly Circuit[]): string {
-  if (members.some(member => !member.breaker_rating_a)) return "";
-  return `${members.map(member => Math.round(member.breaker_rating_a!)).join("·")} A`;
 }
 
 /** Whether every member switches with the same relay, so one toggle switches them all. */

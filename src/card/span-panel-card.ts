@@ -1,8 +1,7 @@
 import { LitElement, html, unsafeCSS, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { DEFAULT_CHART_METRIC } from "../constants.js";
+import { CARD_ELEMENT, DEFAULT_CHART_METRIC } from "../constants.js";
 import { setLanguage, t } from "../i18n.js";
-import { escapeHtml } from "../helpers/sanitize.js";
 import { loadListColumns } from "../helpers/list-columns.js";
 import { buildHeaderHTML } from "../core/header-renderer.js";
 import { buildGridHTML } from "../core/grid-renderer.js";
@@ -13,10 +12,14 @@ import { DashboardController } from "../core/dashboard-controller.js";
 import { ListViewController } from "../core/list-view-controller.js";
 import { buildTabBarHTML, bindTabBarEvents } from "../core/tab-bar-renderer.js";
 import { subscribeAreaUpdates } from "../core/area-resolver.js";
+import { subscribeDeviceRenames } from "../core/device-rename.js";
 import { subscribeEntryReloads } from "../core/entry-reload.js";
-import { coalesceRuns, makeRenderToken } from "../panel/coalesce.js";
+import { canHearRatingChanges, subscribePackageRatingChanges } from "../core/rating-events.js";
+import { batchCalls, coalesceRuns, makeRenderToken } from "../panel/coalesce.js";
 import { ErrorStore } from "../core/error-store.js";
-import { discoverTopology, discoverEntitiesFallback, panelConfigEntryId } from "./card-discovery.js";
+import { discoverTopology, subscribePanelEntryLoads } from "./card-discovery.js";
+import { entryWaitLine, entryWaitOf, isRefusedUntilEntryLoads } from "../core/entry-load.js";
+import type { EntryLoad } from "../core/entry-load.js";
 import { RetryManager } from "../core/retry-manager.js";
 import { errorText } from "../helpers/error-text.js";
 import { deepEqual } from "../helpers/deep-equal.js";
@@ -27,18 +30,12 @@ import "../core/side-panel.js";
 import "../core/error-banner.js";
 import "../core/span-icon.js";
 import "../core/span-switch.js";
-import type { HomeAssistant, PanelTopology, PanelDevice, CardConfig, DiscoveryResult } from "../types.js";
+import type { HomeAssistant, PanelTopology, CardConfig, DiscoveryResult } from "../types.js";
 
 interface SpanSidePanelElement extends HTMLElement {
   hass: HomeAssistant;
-  errorStore: ErrorStore | null;
+  errorStore: ErrorStore;
 }
-
-/**
- * Where first discovery found the topology: the integration's `panel_topology`,
- * which requires an admin, or entity discovery, which is how a non-admin's card works.
- */
-type TopologySource = "panel_topology" | "entity_fallback";
 
 const PREVIEW_CIRCUITS = [
   {
@@ -63,35 +60,73 @@ const PREVIEW_CIRCUITS = [
   },
 ];
 
-@customElement("span-panel-card")
+@customElement(CARD_ELEMENT)
 export class SpanPanelCard extends LitElement {
   @property({ attribute: false })
   hass!: HomeAssistant;
 
   @state() private _config: CardConfig = {};
   @state() private _discovered = false;
+  /** From first discovery's start until it ends, the wait for the panel's entry to load included. */
   @state() private _discovering = false;
+  /**
+   * Whether first discovery waits for the panel's config entry to load, the
+   * topology not being available until it has (`isRefusedUntilEntryLoads`). It
+   * outlasts a detach, so the card waits again when it returns.
+   */
+  @state() private _awaitingLoad = false;
+  /**
+   * Where the panel's config entry stands, as the wait for it last heard
+   * (`PanelEntryWatch.onStatus`); undefined before it has heard, and where the
+   * panel's entry is not known. The card says what the wait says of it
+   * (`entryWaitOf`): that it waits, or that setup failed or the panel is disabled.
+   */
+  @state() private _entryLoad: EntryLoad | undefined = undefined;
+  /**
+   * Whether first discovery failed for good. It holds until Retry or a
+   * `setConfig`: no change of Home Assistant asks again, and a detach keeps it,
+   * so the card shows the error, with its Retry, again when it returns.
+   */
+  @state() private _discoveryFailed = false;
   @state() private _topology: PanelTopology | null = null;
   @state() private _activeTab: "panel" | "activity" | "area" = "panel";
 
-  private _panelDevice: PanelDevice | null = null;
   /** The breaker positions the grid draws; null until a topology places one. */
   private _positions: PositionRange | null = null;
   private _historyLoaded = false;
-  private readonly _ctrl = new DashboardController();
-  private readonly _listCtrl = new ListViewController(this._ctrl);
   private readonly _errorStore = new ErrorStore();
+  private readonly _ctrl = new DashboardController(this._errorStore);
+  private readonly _listCtrl = new ListViewController(this._ctrl);
   /**
    * Each subscription is held as the promise it was handed, stored synchronously,
    * and unsubscribed through it -- the pattern `span-panel.ts` uses for its
    * device-registry subscription. A flag cannot tell one attachment from the next.
    */
   private _areaSub: Promise<() => void> | null = null;
+  private _renameSub: Promise<() => void> | null = null;
   private _reloadSub: Promise<() => Promise<void>> | null = null;
-  /** Set by first discovery; a refresh asks the same source. */
-  private _topologySource: TopologySource | null = null;
+  private _ratingSub: Promise<() => void> | null = null;
+  /** The wait for the panel's config entry to load, held while `_awaitingLoad` and the card is attached. */
+  private _loadWait: Promise<() => Promise<void>> | null = null;
   /** At most one re-fetch in flight, and at most one more after it. */
   private readonly _topologyRefresh = coalesceRuns(() => this._refreshTopology());
+  /**
+   * First discovery asked again as the panel's entry loads: the loads one batch
+   * reports become one ask, with at most one in flight and one more after it.
+   */
+  private readonly _askOnEntryLoad = batchCalls(() => {
+    void this._discoveryOnEntryLoad();
+  });
+  private readonly _discoveryOnEntryLoad = coalesceRuns(async () => {
+    if (this._awaitingLoad) await this._runDiscovery();
+  });
+  /**
+   * Starts a new first-discovery run: `setConfig` starts one, and so does each
+   * attempt, which drops its outcome once a later run has begun. A detach does
+   * not: a card detached while it discovers keeps what it found, and attaches,
+   * or waits, when it returns.
+   */
+  private readonly _beginDiscoveryRun = makeRenderToken();
   /**
    * Starts a new topology epoch: `setConfig` and a detach each start one, and so
    * does every refresh, which drops its result once a later epoch has begun.
@@ -101,8 +136,21 @@ export class SpanPanelCard extends LitElement {
 
   static override styles = unsafeCSS(CARD_STYLES);
 
+  /** The config entry that owns the panel, as its topology names it; null before discovery. */
   private get _configEntryId(): string | null {
-    return panelConfigEntryId(this._topology, this._panelDevice);
+    return this._topology?.config_entry_id ?? null;
+  }
+
+  /**
+   * The panel device the card is configured for. Only a card with one
+   * discovers, waits for or re-fetches its panel: one without draws its
+   * preview, and only a `setConfig` changes the id, which starts discovery
+   * over.
+   */
+  private get _deviceId(): string {
+    const deviceId = this._config.device_id;
+    if (!deviceId) throw new Error("span-panel-card: no device_id is configured");
+    return deviceId;
   }
 
   /**
@@ -121,8 +169,12 @@ export class SpanPanelCard extends LitElement {
     super.connectedCallback();
     this._ctrl.startIntervals(this._root);
     // Lovelace detaches and re-attaches a cached card on every view switch. The
-    // card cannot know what it missed meanwhile, so a loaded entry re-fetches once.
+    // card cannot know what it missed meanwhile, so a loaded entry re-fetches once,
+    // and a card that waits for its entry to load takes one that loaded meanwhile.
+    // The detach disposed the error store, so a failed card reports its failure again.
     if (this._discovered) this._attachSubscriptions(true);
+    else if (this._awaitingLoad) this._waitForEntryLoad();
+    else if (this._discoveryFailed) this._reportDiscoveryFailed();
   }
 
   disconnectedCallback(): void {
@@ -141,19 +193,19 @@ export class SpanPanelCard extends LitElement {
   setConfig(config: CardConfig): void {
     this._detachSubscriptions();
     this._beginTopologyEpoch();
+    this._beginDiscoveryRun();
     this._errorStore.clear();
     this._config = config;
     this._discovered = false;
     this._discovering = false;
+    this._awaitingLoad = false;
+    this._discoveryFailed = false;
     this._historyLoaded = false;
     this._topology = null;
-    this._topologySource = null;
-    this._panelDevice = null;
     this._positions = null;
     this._activeTab = "panel";
     this._ctrl.reset();
     this._ctrl.setConfig(config);
-    this._ctrl.errorStore = this._errorStore;
   }
 
   getCardSize(): number {
@@ -187,13 +239,13 @@ export class SpanPanelCard extends LitElement {
       return this._renderPreview();
     }
 
-    // State 2: Not yet discovered
+    // State 2: Not yet discovered -- connecting, or waiting for the panel's entry
+    // to load; or failed, which the banner says, with a retry.
     if (!this._discovered) {
-      const hasError = this._errorStore.hasPersistent("discovery-failed");
       return html`
         <div class="span-card">
           <span-error-banner .store=${this._errorStore}></span-error-banner>
-          ${hasError ? nothing : html`<div style="padding: 24px; color: var(--secondary-text-color);">${escapeHtml(t("card.connecting"))}</div>`}
+          ${this._discoveryFailed ? nothing : this._renderStatusLine()}
         </div>
       `;
     }
@@ -216,6 +268,17 @@ export class SpanPanelCard extends LitElement {
     `;
   }
 
+  /**
+   * The line the card shows until it draws its panel: that it is connecting, or
+   * what its wait for the panel's entry says (`entryWaitLine`), a wait that will
+   * not end by itself as an alert that says where to set it right.
+   */
+  private _renderStatusLine(): unknown {
+    if (!this._awaitingLoad) return html`<div role="status" style="padding: 24px; color: var(--secondary-text-color);">${t("card.connecting")}</div>`;
+    const line = entryWaitLine(entryWaitOf(this._entryLoad));
+    return html`<div role=${line.role} style=${`padding: 24px; color: ${line.color};`}>${line.text}</div>`;
+  }
+
   updated(changedProps: Map<string, unknown>): void {
     if (!changedProps.has("hass") || !this.hass) return;
 
@@ -225,7 +288,7 @@ export class SpanPanelCard extends LitElement {
 
     if (!this._config.device_id) return;
 
-    if (!this._discovered && !this._discovering) {
+    if (!this._discovered && !this._discovering && !this._discoveryFailed) {
       this._startDiscovery();
       return;
     }
@@ -233,6 +296,7 @@ export class SpanPanelCard extends LitElement {
     if (this._discovered) {
       this._ctrl.recordSamples();
       this._ctrl.updateDOM(this._root);
+      this._syncRatingSubscription();
 
       const sidePanel = this._root.querySelector("span-side-panel") as SpanSidePanelElement | null;
       if (sidePanel) {
@@ -251,14 +315,37 @@ export class SpanPanelCard extends LitElement {
   private async _startDiscovery(): Promise<void> {
     if (this._discovering) return;
     this._discovering = true;
+    await this._runDiscovery();
+  }
 
-    await this._discoverTopology();
-
-    if (this._errorStore.hasPersistent("discovery-failed")) {
-      this._discovering = false;
+  /**
+   * One attempt at first discovery, from `panel_topology`. A failure that means
+   * the topology is not available yet (`isRefusedUntilEntryLoads`) is not retried on a
+   * timer: the card says it is waiting, and asks again as the panel's entry
+   * loads. Any other failure is final (`_failDiscovery`). A `setConfig`, or a
+   * later attempt, drops the outcome of one that straddles it.
+   */
+  private async _runDiscovery(): Promise<void> {
+    const hass = this.hass;
+    const superseded = this._beginDiscoveryRun();
+    const retry = new RetryManager(this._errorStore, { passThrough: isRefusedUntilEntryLoads });
+    let result: DiscoveryResult;
+    try {
+      result = await discoverTopology(hass, this._deviceId, retry);
+    } catch (err) {
+      if (superseded()) return;
+      if (isRefusedUntilEntryLoads(err)) {
+        this._awaitEntryLoad();
+        return;
+      }
+      console.error("SPAN Panel: topology fetch failed", err);
+      this._failDiscovery();
       return;
     }
+    if (superseded()) return;
 
+    this._endEntryLoadWait();
+    this._adoptTopology(result);
     this._discovered = true;
     this._discovering = false;
     this._ctrl.init(this._topology, this._config, this.hass, this._configEntryId);
@@ -279,61 +366,118 @@ export class SpanPanelCard extends LitElement {
 
   private _adoptTopology(result: DiscoveryResult): void {
     this._topology = result.topology;
-    this._panelDevice = result.panelDevice;
     this._positions = positionRange(result.topology, result.panelSize);
   }
 
   /**
-   * First discovery: `panel_topology`, else entity discovery. Its failure is
-   * persistent, with a retry. It records which source answered, for refreshes.
+   * First discovery failed for good, for a reason waiting does not end, or as
+   * the panel's entry was removed while the card waited. The failure is final:
+   * the card shows the error until Retry (`_retryDiscovery`) or a `setConfig`,
+   * and asks nothing more meanwhile, so no later answer draws the panel under
+   * the error or starts a wait it hides. An ask still in flight, as one on the
+   * entry's load when the entry is then removed, is dropped with its answer.
    */
-  private async _discoverTopology(): Promise<void> {
-    if (!this.hass) return;
-    const retry = new RetryManager(this._errorStore);
-    try {
-      this._adoptTopology(await discoverTopology(this.hass, this._config.device_id, retry));
-      this._topologySource = "panel_topology";
-      return;
-    } catch (err) {
-      console.error("SPAN Panel: topology fetch failed, falling back to entity discovery", err);
-    }
-    try {
-      this._adoptTopology(await discoverEntitiesFallback(this.hass, this._config.device_id, retry));
-      this._topologySource = "entity_fallback";
-    } catch (fallbackErr) {
-      console.error("SPAN Panel: fallback discovery also failed", fallbackErr);
-      this._errorStore.add({
-        key: "discovery-failed",
-        level: "error",
-        message: t("error.discovery_failed"),
-        persistent: true,
-        retryFn: () => {
-          this._errorStore.remove("discovery-failed");
-          this._startDiscovery();
-        },
-      });
-    }
+  private _failDiscovery(): void {
+    this._beginDiscoveryRun();
+    this._endEntryLoadWait();
+    this._discovering = false;
+    this._discoveryFailed = true;
+    this._reportDiscoveryFailed();
+  }
+
+  /** Show the failure, persistent, with its Retry. */
+  private _reportDiscoveryFailed(): void {
+    this._errorStore.add({
+      key: "discovery-failed",
+      level: "error",
+      message: t("error.discovery_failed"),
+      persistent: true,
+      retryFn: () => this._retryDiscovery(),
+    });
+  }
+
+  /** Retry: clear the failure and its error, and discover again. */
+  private _retryDiscovery(): void {
+    this._errorStore.remove("discovery-failed");
+    this._discoveryFailed = false;
+    void this._startDiscovery();
+  }
+
+  // ── Waiting for the panel's entry to load ──────────────────────────────
+
+  /**
+   * Wait for the panel's config entry to load, which `panel_topology` said it
+   * has not. A detached card waits once it returns (`connectedCallback`). A wait
+   * already held is kept, so an ask that the entry's load answered too early
+   * goes on waiting on the same subscription, whose first batch is not reported
+   * again.
+   */
+  private _awaitEntryLoad(): void {
+    this._awaitingLoad = true;
+    if (this.isConnected && !this._loadWait) this._waitForEntryLoad();
+  }
+
+  /**
+   * Subscribe to the panel's entry reaching `loaded` (`subscribePanelEntryLoads`),
+   * each report asking first discovery again, and to where the entry stands,
+   * which the card says (`_entryLoad`). An entry that failed to set up, needs a
+   * restart or is disabled is said so, and still waited for, so the card draws
+   * its panel once the user has set it right, as after a reauth. A panel with no
+   * entry, as once its entry is removed, ends the wait as a failed discovery. A
+   * report to a wait no longer held asks nothing. The subscription is refused
+   * only where the connection is closed for good, as after a reconnect whose
+   * authentication failed, which reloads the frontend.
+   */
+  private _waitForEntryLoad(): void {
+    this._dropEntryLoadWait();
+    const wait: Promise<() => Promise<void>> = subscribePanelEntryLoads(this.hass, this._deviceId, {
+      onLoaded: () => {
+        if (this._loadWait === wait) this._askOnEntryLoad();
+      },
+      onStatus: load => {
+        if (this._loadWait !== wait) return;
+        if (load === null) this._failDiscovery();
+        else this._entryLoad = load;
+      },
+    });
+    this._loadWait = wait;
+  }
+
+  /** The wait is over: the panel's topology arrived, or discovery failed for good. */
+  private _endEntryLoadWait(): void {
+    this._awaitingLoad = false;
+    this._dropEntryLoadWait();
+  }
+
+  /**
+   * Unsubscribe the wait for the panel's entry, through the promise held,
+   * whenever it resolves, and forget where the entry stood: the next wait's
+   * subscription says it again as it starts.
+   */
+  private _dropEntryLoadWait(): void {
+    const wait = this._loadWait;
+    this._loadWait = null;
+    this._entryLoad = undefined;
+    void wait?.then(unsubscribe => unsubscribe());
   }
 
   /**
    * Re-fetch after the panel's entry reloads, which is how the integration adds
-   * or removes a circuit's controls. It asks the source first discovery used, in
-   * one attempt: the entry has already reached `loaded`, so retries buy nothing,
-   * and a non-admin's card must never ask `panel_topology`. A failure keeps the
-   * rendered topology and is only logged; it is a background refresh. Neither
-   * subscription is re-created -- the area one reads the topology through its
-   * getter -- and history, keyed by entity id, is kept.
+   * or removes a circuit's controls, and after a device the card shows by name
+   * is renamed, which no reload follows. It asks `panel_topology` in one
+   * attempt: the entry has already reached `loaded`, so retries buy nothing. A
+   * failure keeps the rendered topology and is only logged; it is a background
+   * refresh.
+   * No subscription is re-created -- the area and rename ones read the topology
+   * through their getter -- and history, keyed by entity id, is kept.
    */
   private async _refreshTopology(): Promise<void> {
-    const source = this._topologySource;
-    if (!this.hass || !this._discovered || !source) return;
+    // A setConfig between the request and this run left the card with no panel to refresh.
+    if (!this._discovered) return;
     const superseded = this._beginTopologyEpoch();
     let result: DiscoveryResult;
     try {
-      result =
-        source === "panel_topology"
-          ? await discoverTopology(this.hass, this._config.device_id, null)
-          : await discoverEntitiesFallback(this.hass, this._config.device_id, null);
+      result = await discoverTopology(this.hass, this._deviceId, null);
     } catch (err) {
       console.warn("SPAN Panel: topology refresh failed; keeping the current topology:", errorText(err));
       return;
@@ -341,10 +485,6 @@ export class SpanPanelCard extends LitElement {
     // A setConfig to another panel, or a detach, while this awaited: the result
     // may belong to a panel the card no longer shows.
     if (superseded()) return;
-    if (!result.topology) {
-      console.warn("SPAN Panel: topology refresh found no panel; keeping the current topology");
-      return;
-    }
     if (deepEqual(result.topology, this._topology)) return;
     // A re-render re-locks the switches the user unlocked, so only a change of
     // structure gets one. A breaker or priority that changed since the last
@@ -353,6 +493,10 @@ export class SpanPanelCard extends LitElement {
     const restructured = !sameTopologyStructure(result.topology, this._topology);
     this._adoptTopology(result);
     this._ctrl.init(this._topology, this._config, this.hass, this._configEntryId);
+    // The access the user has to the panel's controls arrives with each topology.
+    // The view draws again at once below; the By Panel side panel sits outside it,
+    // so an open one takes the access here. A list view's side panel goes with its list.
+    this._ctrl.refreshCircuitControlAccess(this._root, this._configEntryId, result.topology);
     if (restructured) {
       this._watchPanelStatus();
       this._populateCardContent();
@@ -362,10 +506,17 @@ export class SpanPanelCard extends LitElement {
 
   // ── Subscriptions ──────────────────────────────────────────────────────
 
-  /** Subscribe to area changes and entry reloads, and watch the panel status. Detaches first, so attaches never stack. */
+  /**
+   * Subscribe to area changes, device renames and entry reloads, and watch the
+   * panel status. Detaches first, so attaches never stack. Core refuses none of
+   * these subscriptions to a logged-in user: the registry events are among those
+   * it lets anyone subscribe to, and `config_entries/subscribe` takes no
+   * permission. home-assistant-js-websocket 9.8.0 rejects one otherwise only
+   * where the connection is closed for good, as after a reconnect whose
+   * authentication failed, which reloads the frontend.
+   */
   private _attachSubscriptions(initialIsReseed: boolean): void {
     this._detachSubscriptions();
-    if (!this.hass) return;
     this._areaSub = subscribeAreaUpdates(
       this.hass,
       () => this._topology,
@@ -373,33 +524,112 @@ export class SpanPanelCard extends LitElement {
         if (this._activeTab === "area" && this._discovered) this._populateCardContent();
       },
       this._errorStore
-    ).catch((err: unknown): (() => void) => {
-      console.warn("SPAN Panel: area subscription failed", err);
-      this._errorStore.add({ key: "subscribe:area", level: "warning", message: t("error.areas_failed"), persistent: false });
-      return () => {};
-    });
+    );
+    // A circuit is labelled by its device, and discovery wrote that label: a rename re-fetches.
+    this._renameSub = subscribeDeviceRenames(
+      this.hass,
+      () => this._topology,
+      () => {
+        void this._topologyRefresh();
+      }
+    );
     this._reloadSub = subscribeEntryReloads(
       this.hass,
       entry => entry.entry_id === this._configEntryId,
       () => {
-        void this._topologyRefresh();
+        void this._onEntryReloaded();
       },
       { initialIsReseed }
-    ).catch((err: unknown): (() => Promise<void>) => {
-      console.warn("SPAN Panel: config entry subscription failed", err);
-      return async () => {};
-    });
+    );
+    this._syncRatingSubscription();
     this._watchPanelStatus();
   }
 
-  /** The only teardown path: unsubscribe through each held promise, whenever it resolves. */
+  /**
+   * The panel's entry reloaded. A monitoring status the integration refused
+   * while the entry had not loaded (`MonitoringStatusCache.awaitingLoad`), as
+   * one read while an options reload sets the entry up again, is read again
+   * first, so a re-render the topology refresh makes draws it; then the
+   * topology is fetched again (`_refreshTopology`).
+   */
+  private async _onEntryReloaded(): Promise<void> {
+    const monitoring = this._ctrl.monitoringCache;
+    if (monitoring.awaitingLoad) {
+      await monitoring.fetch(this.hass, this._configEntryId);
+      // A setConfig while it read left the card discovering another panel.
+      if (this._discovered) this._ctrl.updateDOM(this._root);
+    }
+    await this._topologyRefresh();
+  }
+
+  /**
+   * Subscribe to the panel's rating changes where the card is attached, holds
+   * none, its topology names the panel's entry, and the user may hear the event
+   * (`canHearRatingChanges`): Core refuses it to anyone else, whose card takes a
+   * changed copy as it next reads the topology. Run as the card attaches, and on
+   * every change of Home Assistant, so it subscribes once the frontend says the
+   * user is an administrator, and drops the subscription once it says the user
+   * is not one, as a reconnect can find.
+   *
+   * Core can still refuse it. An administrator taken out of the administrators
+   * group stops being one to Core at once (`User.invalidate_cache`), while the
+   * frontend fetches the user again only as the connection is re-established,
+   * so until then it still says the user is one. A subscription asked for
+   * meanwhile is refused as Unauthorized; the card then hears no rating event,
+   * as for any user who is not an administrator.
+   */
+  private _syncRatingSubscription(): void {
+    if (!canHearRatingChanges(this.hass)) {
+      this._dropRatingSubscription();
+      return;
+    }
+    const entryId = this._configEntryId;
+    if (!this.isConnected || this._ratingSub || !entryId) return;
+    this._ratingSub = subscribePackageRatingChanges(this.hass, entryId, () => {
+      void this._onRatingChanged();
+    }).catch((err: unknown): (() => void) => {
+      console.warn("SPAN Panel: monitoring rating subscription failed", err);
+      return () => {};
+    });
+  }
+
+  /** Unsubscribe from the panel's rating changes, through the promise held, whenever it resolves. */
+  private _dropRatingSubscription(): void {
+    const rating = this._ratingSub;
+    this._ratingSub = null;
+    void rating?.then(unsubscribe => unsubscribe());
+  }
+
+  /**
+   * A breaker rating changed on this panel: redraw from the integration's answer.
+   * The monitoring status is fetched first, so the re-render the coalesced topology
+   * refresh makes (a rating is part of the structure it compares) reads the new rating.
+   * The card's circuit panel shows no Monitoring section, and its subtitle reads the
+   * panel's ratings, which a copied package does not change, so it has nothing to redraw.
+   */
+  private async _onRatingChanged(): Promise<void> {
+    if (!this.hass || !this._discovered) return;
+    this._ctrl.monitoringCache.invalidate();
+    await this._ctrl.monitoringCache.fetch(this.hass, this._configEntryId);
+    await this._topologyRefresh();
+  }
+
+  /**
+   * The only teardown path: unsubscribe through each held promise, whenever it
+   * resolves, the wait for the panel's entry to load included.
+   */
   private _detachSubscriptions(): void {
     const area = this._areaSub;
+    const rename = this._renameSub;
     const reload = this._reloadSub;
     this._areaSub = null;
+    this._renameSub = null;
     this._reloadSub = null;
     void area?.then(unsubscribe => unsubscribe());
+    void rename?.then(unsubscribe => unsubscribe());
     void reload?.then(unsubscribe => unsubscribe());
+    this._dropRatingSubscription();
+    this._dropEntryLoadWait();
   }
 
   /** `watchPanelStatus` replaces the watch set wholesale and keeps `wasOffline`, so calling it again is safe. */

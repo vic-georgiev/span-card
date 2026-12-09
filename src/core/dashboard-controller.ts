@@ -3,20 +3,40 @@ import { DEFAULT_GRAPH_HORIZON, GRAPH_HORIZONS, INTEGRATION_DOMAIN, LIVE_SAMPLE_
 import { getCircuitChartEntity } from "../helpers/chart.js";
 import { getHorizonDurationMs, getMaxHistoryPoints, getMinGapMs, recordSample } from "../helpers/history.js";
 import { readNumber } from "../helpers/read-number.js";
+import { meterSlots, slotMembers, slotsByMember, type MeterSlot } from "../helpers/shared-meters.js";
 import { subDeviceCharts } from "../helpers/sub-device-power.js";
 import { loadHistory, collectSubDeviceEntityIds } from "./history-loader.js";
 import { updateCircuitDOM, updateSubDeviceDOM } from "./dom-updater.js";
 import { updateMetersDOM } from "./meters-strip.js";
 import { getEffectiveHorizon, getEffectiveSubDeviceHorizon } from "./graph-settings.js";
-import { MonitoringStatusCache, MonitoringStatusMultiCache, mergeMonitoringStatuses, monitoringStatusFrom } from "./monitoring-status.js";
+import {
+  MonitoringStatusCache,
+  MonitoringStatusMultiCache,
+  circuitMonitoringInfo,
+  mergeMonitoringStatuses,
+  monitoringStatusFrom,
+} from "./monitoring-status.js";
 import { GraphSettingsCache } from "./graph-settings.js";
 import { groupFavoritesByPanel } from "./favorites-sections.js";
 import { switchPresence } from "./circuit-state.js";
+import { circuitControlAccess, controlAccess, controlAccessHint, controlWrites, reportControlFailure } from "./control-access.js";
 import type { FavoritesPanelInfo, FavoritesPanelGroup } from "./favorites-sections.js";
-import type { CircuitModeConfig, FavoritesPanelSection, SidePanelConfig } from "./side-panel.js";
-import type { CardConfig, FavoriteRef, GraphSettings, HistoryMap, HomeAssistant, MonitoringStatus, MonitoringStatusResponse, PanelTopology } from "../types.js";
+import type { CircuitModeConfig, CircuitRatingView, FavoritesPanelSection, SidePanelConfig } from "./side-panel.js";
+import type {
+  CardConfig,
+  Circuit,
+  ControlAccess,
+  FavoriteRef,
+  GraphSettings,
+  HistoryMap,
+  HomeAssistant,
+  MonitoringStatus,
+  MonitoringStatusResponse,
+  PanelTopology,
+} from "../types.js";
 import type { ErrorStore } from "./error-store.js";
 import { RetryManager } from "./retry-manager.js";
+import { isRefusedUntilEntryLoads } from "./entry-load.js";
 import { t } from "../i18n.js";
 
 const RECORDER_REFRESH_MS = 30_000;
@@ -28,8 +48,22 @@ type DOMRoot = Element | ShadowRoot;
 
 interface SpanSidePanelElement extends HTMLElement {
   hass: HomeAssistant;
-  errorStore: ErrorStore | null;
+  errorStore: ErrorStore;
   open(config: SidePanelConfig): void;
+  readonly openCircuit: { uuid: string; configEntryId: string | null } | null;
+  refreshRating(view: CircuitRatingView): void;
+  refreshControlAccess(access: ControlAccess): void;
+}
+
+/**
+ * What a circuit's side panel shows of the slot it is drawn in: every member, each with its own id, and for circuits
+ * that share a meter the group's capacity. A circuit in no slot stands alone as `circuitId`.
+ */
+function slotView(slot: MeterSlot | undefined, circuitId: string, circuit: Circuit): Pick<CircuitRatingView, "members" | "capacityA"> {
+  return {
+    members: slot ? slotMembers(slot) : [{ uuid: circuitId, circuit }],
+    capacityA: slot && slot.members.length > 1 ? (slot.circuit.breaker_rating_a ?? null) : null,
+  };
 }
 
 /**
@@ -40,21 +74,19 @@ export class DashboardController {
   readonly powerHistory: HistoryMap = new Map();
   readonly horizonMap: Map<string, string> = new Map();
   readonly subDeviceHorizonMap: Map<string, string> = new Map();
-  readonly monitoringCache = new MonitoringStatusCache();
-  readonly monitoringMultiCache = new MonitoringStatusMultiCache();
-  readonly graphSettingsCache = new GraphSettingsCache();
+  readonly monitoringCache: MonitoringStatusCache;
+  readonly monitoringMultiCache: MonitoringStatusMultiCache;
+  readonly graphSettingsCache: GraphSettingsCache;
 
-  private _errorStore: ErrorStore | null = null;
-
-  get errorStore(): ErrorStore | null {
-    return this._errorStore;
-  }
-
-  set errorStore(store: ErrorStore | null) {
-    this._errorStore = store;
-    this.monitoringCache.errorStore = store;
-    this.graphSettingsCache.errorStore = store;
-    this.monitoringMultiCache.errorStore = store;
+  /**
+   * `errorStore` is the error store of the view the controller draws for, the
+   * card's or the sidebar dashboard's, which shows what fails in it; its caches
+   * and the side panels it opens say their failures there too.
+   */
+  constructor(readonly errorStore: ErrorStore) {
+    this.monitoringCache = new MonitoringStatusCache(errorStore);
+    this.monitoringMultiCache = new MonitoringStatusMultiCache(errorStore);
+    this.graphSettingsCache = new GraphSettingsCache(errorStore);
   }
 
   private _hass: HomeAssistant | null = null;
@@ -69,6 +101,9 @@ export class DashboardController {
    * config entry. ``null`` means normal single-panel mode.
    */
   private _favRefs: Record<string, FavoriteRef> | null = null;
+
+  /** The Favorites view's monitoring status, merged across its panels by `fetchMergedMonitoringStatus`. */
+  private _favoritesMonitoringStatus: MonitoringStatus | null = null;
 
   private _perPanelInfo: Map<string, FavoritesPanelInfo> = new Map();
 
@@ -97,6 +132,17 @@ export class DashboardController {
 
   set hass(val: HomeAssistant | null) {
     this._hass = val;
+  }
+
+  /**
+   * Home Assistant, for what acts on a drawn view: a side panel's change, or a
+   * read for one it opened. Its owner hands the controller Home Assistant as it
+   * draws the view (`init`), before any gear can open a side panel.
+   */
+  private get _drawnHass(): HomeAssistant {
+    const hass = this._hass;
+    if (!hass) throw new Error("dashboard controller: acted on before it was given Home Assistant");
+    return hass;
   }
 
   get topology(): PanelTopology | null {
@@ -131,6 +177,16 @@ export class DashboardController {
 
   clearFavoriteRefs(): void {
     this._favRefs = null;
+    this._favoritesMonitoringStatus = null;
+  }
+
+  /**
+   * The monitoring status this view draws from: in the Favorites view the status
+   * merged across its panels, else this panel's. Null while monitoring is
+   * disabled or its status not yet fetched.
+   */
+  get monitoringStatus(): MonitoringStatus | null {
+    return this._favRefs ? this._favoritesMonitoringStatus : this.monitoringCache.status;
   }
 
   /**
@@ -191,26 +247,17 @@ export class DashboardController {
     }
   }
 
+  /**
+   * Read the graph settings and build the horizon maps from them. Neither read
+   * rejects: each says a failure in the store and answers no settings, which
+   * every circuit's default horizon stands in for.
+   */
   async fetchAndBuildHorizonMaps(): Promise<void> {
-    try {
-      if (this._favRefs) {
-        await this._buildFavoritesHorizonMaps();
-      } else {
-        await this.graphSettingsCache.fetch(this._hass!, this._configEntryId);
-        this.buildHorizonMaps(this.graphSettingsCache.settings);
-      }
-    } catch (err) {
-      console.warn("SPAN Panel: graph settings fetch failed", err);
-      // GraphSettingsCache dispatches to errorStore on exhaustion via RetryManager;
-      // only dispatch here when no retry was active (errorStore not set on cache).
-      if (!this.graphSettingsCache.errorStore) {
-        this._errorStore?.add({
-          key: "fetch:graph_settings",
-          level: "warning",
-          message: t("error.graph_settings_failed"),
-          persistent: false,
-        });
-      }
+    if (this._favRefs) {
+      await this._buildFavoritesHorizonMaps();
+    } else {
+      await this.graphSettingsCache.fetch(this._hass!, this._configEntryId);
+      this.buildHorizonMaps(this.graphSettingsCache.settings);
     }
   }
 
@@ -227,7 +274,9 @@ export class DashboardController {
     // render. When settings change, ``monitoringMultiCache.invalidate``
     // is called alongside the existing ``monitoringCache.invalidate``.
     const statuses = await Promise.all(entryIds.map(eid => this.monitoringMultiCache.fetchOne(hass, eid)));
-    return mergeMonitoringStatuses(statuses);
+    const merged = mergeMonitoringStatuses(statuses);
+    this._favoritesMonitoringStatus = merged;
+    return merged;
   }
 
   /**
@@ -365,7 +414,7 @@ export class DashboardController {
       this.updateDOM(root);
     } catch (err) {
       console.warn("SPAN Panel: history refresh failed", err);
-      this._errorStore?.add({
+      this.errorStore.add({
         key: "fetch:history",
         level: "warning",
         message: t("error.history_failed"),
@@ -376,19 +425,20 @@ export class DashboardController {
 
   updateDOM(root: DOMRoot): void {
     if (!this._hass || !this._topology || !this._config) return;
-    updateCircuitDOM(root, this._hass, this._topology, this._config, this.powerHistory, this.horizonMap);
+    updateCircuitDOM(root, this._hass, this._topology, this._config, this.powerHistory, this.horizonMap, this.monitoringStatus);
     updateSubDeviceDOM(root, this._hass, this._topology, this._config, this.powerHistory, this.subDeviceHorizonMap);
     updateMetersDOM(root, this._hass, this._topology, this._config);
   }
 
+  /** A side panel changed a graph horizon; only an open side panel, which a gear opened on a drawn view, says so. */
   async onGraphSettingsChanged(root: DOMRoot): Promise<void> {
-    if (!this._hass) return;
+    const hass = this._drawnHass;
     if (this._favRefs) {
       // Favorites view: per-entry fresh fetches, routed through refs.
       await this._buildFavoritesHorizonMaps();
     } else {
       this.graphSettingsCache.invalidate();
-      await this.graphSettingsCache.fetch(this._hass, this._configEntryId);
+      await this.graphSettingsCache.fetch(hass, this._configEntryId);
       this.buildHorizonMaps(this.graphSettingsCache.settings);
     }
 
@@ -418,16 +468,19 @@ export class DashboardController {
     const switchEntity = circuit.entities?.switch;
     if (!switchEntity) return;
     if (switchPresence(circuit, this._hass) !== "operable") return;
-    const service = this._hass.states[switchEntity]?.state === "on" ? "turn_off" : "turn_on";
-    this._hass.callService("switch", service, {}, { entity_id: switchEntity }).catch(err => {
-      console.warn("SPAN Panel: switch service call failed", err);
-      this._errorStore?.add({
-        key: "service:relay",
-        level: "error",
-        message: t("error.relay_failed"),
-        persistent: false,
-      });
-    });
+    const access = circuitControlAccess(this._topology, uuid);
+    if (!access.mayOperate) {
+      // A pill drawn forbidden sends nothing. It is tapped only with the switches armed, which a view of panels the user may
+      // operate none of never is, so in a Favorites view of several. Its title, which a touch never shows, says why; so does
+      // the banner, in its one transient slot, so tapping again replaces the warning rather than stacking it.
+      this.errorStore.add({ key: "service:relay", level: "warning", message: controlAccessHint(access), persistent: false });
+      return;
+    }
+    // The pill shows the relay as Home Assistant reports it, so a refused change leaves it showing the relay as it is.
+    const hass = this._hass;
+    controlWrites(hass, access)
+      .setRelay(switchEntity, hass.states[switchEntity]?.state !== "on")
+      .catch((err: unknown) => reportControlFailure(hass, this.errorStore, err, "relay"));
   }
 
   async onGearClick(event: Event, root: DOMRoot): Promise<void> {
@@ -482,8 +535,7 @@ export class DashboardController {
           monitoringStatus = this.monitoringCache.status;
         }
 
-        const monitoringEntity = circuit.entities?.current ?? circuit.entities?.power;
-        const monitoringInfo = monitoringEntity ? (monitoringStatus?.circuits?.[monitoringEntity] ?? null) : null;
+        const monitoringInfo = circuitMonitoringInfo(monitoringStatus, circuit);
 
         const globalHorizon = graphSettings?.global_horizon ?? DEFAULT_GRAPH_HORIZON;
         const circuitOverride = graphSettings?.circuits?.[realUuid];
@@ -496,13 +548,16 @@ export class DashboardController {
         const favoritePanelDeviceId = ref?.panelDeviceId ?? this._panelFavorites?.panelDeviceId;
         const isFavorite = ref !== null || (this._panelFavorites?.circuitUuids.has(realUuid) ?? false);
 
+        // The panel describes the slot the circuit is drawn in: for a shared meter, every member and its capacity.
+        const slot = this._sidePanelSlot(uuid, ref);
+        // A favorite's panel says whether it takes a monitoring rating, not the merged view's topology.
+        const ownTopology = ref ? this._perPanelInfo.get(ref.panelDeviceId)?.topology : this._topology;
+
         const circuitConfig: CircuitModeConfig = {
           uuid: realUuid,
           name: circuit.name,
-          tabs: circuit.tabs,
           entities: circuit.entities,
-          breaker_rating_a: circuit.breaker_rating_a ?? undefined,
-          voltage: circuit.voltage,
+          ...slotView(slot, realUuid, circuit),
           details: circuit,
           is_user_controllable: circuit.is_user_controllable,
           always_on: circuit.always_on,
@@ -510,7 +565,9 @@ export class DashboardController {
           priority: circuit.priority,
           device_type: circuit.device_type,
           monitoringInfo,
+          monitoringGlobals: monitoringStatus?.global_settings ?? null,
           showMonitoring: this._showMonitoring,
+          monitoringRatingOffered: ownTopology?.monitoring_rating_offered === true,
           graphHorizonInfo,
           showFavorites: this.showFavorites,
           favoritePanelDeviceId,
@@ -518,6 +575,7 @@ export class DashboardController {
           configEntryId: entryId,
           // Renaming addresses this panel's device; a favorite may be another panel's.
           renameDeviceId: ref ? undefined : renameDeviceFor(this._topology),
+          controlAccess: circuitControlAccess(this._topology, uuid),
         };
         sidePanel.open(circuitConfig);
         return;
@@ -563,6 +621,60 @@ export class DashboardController {
   }
 
   /**
+   * The slot a circuit's side panel describes, found by the circuit's own id in its own panel's topology. In the
+   * Favorites view that is the contributing panel's, since the merged topology holds only the favorited circuits and a
+   * member favorited alone would lose the others; the merged one stands in only where that panel is not known.
+   */
+  private _sidePanelSlot(uuid: string, ref: FavoriteRef | null): MeterSlot | undefined {
+    const own = ref?.kind === "circuit" ? this._perPanelInfo.get(ref.panelDeviceId)?.topology : undefined;
+    if (own && ref) return slotsByMember(meterSlots(own)).get(ref.targetId);
+    return this._topology ? slotsByMember(meterSlots(this._topology)).get(uuid) : undefined;
+  }
+
+  /**
+   * Redraw the circuit side panel left open in `root` after a rating change on
+   * `entryId`, from `topology` (fetched after the change) and a monitoring status
+   * fetched uncached. Does nothing when no circuit panel is open, when it belongs to
+   * another entry, when the circuit is no longer in the topology, or when the change
+   * names circuits (`circuitIds`, null for any) none of which is drawn in its slot.
+   */
+  async refreshCircuitSidePanel(root: ParentNode, entryId: string, topology: PanelTopology, circuitIds: ReadonlySet<string> | null = null): Promise<void> {
+    const sidePanel = root.querySelector("span-side-panel") as SpanSidePanelElement | null;
+    const open = sidePanel?.openCircuit;
+    if (!sidePanel || !open || open.configEntryId !== entryId) return;
+
+    // The open panel is keyed by the circuit's own id, and `topology` is its own panel's.
+    const circuit = topology.circuits[open.uuid];
+    if (!circuit) return;
+    const slot = slotsByMember(meterSlots(topology)).get(open.uuid);
+    if (circuitIds && !(slot?.memberIds ?? [open.uuid]).some(id => circuitIds.has(id))) return;
+    const status = await this._fetchMonitoringStatusFresh(entryId);
+    // The panel may have been closed or reopened on another circuit while the status was fetched.
+    if (sidePanel.openCircuit?.uuid !== open.uuid) return;
+
+    const monitoringInfo = circuitMonitoringInfo(status, circuit);
+    sidePanel.refreshRating({ ...slotView(slot, open.uuid, circuit), monitoringInfo, monitoringGlobals: status?.global_settings ?? null });
+  }
+
+  /**
+   * Give a side panel open in `root` on a circuit of config entry `entryId` the
+   * access the user now has to the panel's controls, as `topology`, that panel's
+   * fetched again, says it (`controlAccess`); where it changed, the side panel
+   * brings its relay, its priority and its note up to date in place
+   * (`refreshControlAccess`). The access arrives with each topology. The
+   * sidebar waits for an open side panel to close before it draws its view
+   * again, so this is how that panel learns it; the card draws its view again
+   * at once, and its By Panel side panel, which sits outside the view, learns
+   * it here.
+   */
+  refreshCircuitControlAccess(root: ParentNode, entryId: string | null, topology: PanelTopology): void {
+    const sidePanel = root.querySelector("span-side-panel") as SpanSidePanelElement | null;
+    const open = sidePanel?.openCircuit;
+    if (!sidePanel || !open || open.configEntryId !== entryId) return;
+    sidePanel.refreshControlAccess(controlAccess(topology));
+  }
+
+  /**
    * Build the per-contributing-panel section array for the Favorites
    * sidebar. Groups favorite refs by source panel (synchronous, pure),
    * then fetches graph settings per unique config entry in parallel.
@@ -592,7 +704,7 @@ export class DashboardController {
    * keyed to a different (primary) entry.
    */
   private async _fetchGraphSettingsFresh(entryId: string | null): Promise<GraphSettings | null> {
-    if (!this._hass) return null;
+    const hass = this._drawnHass;
     try {
       const serviceData: Record<string, string> = {};
       if (entryId) serviceData.config_entry_id = entryId;
@@ -603,13 +715,10 @@ export class DashboardController {
         service_data: serviceData,
         return_response: true,
       };
-      const retry = this._errorStore ? new RetryManager(this._errorStore) : null;
-      const resp = retry
-        ? await retry.callWS<{ response?: GraphSettings }>(this._hass, msg, {
-            errorId: "fetch:graph_settings",
-            errorMessage: t("error.graph_settings_failed"),
-          })
-        : await this._hass.callWS<{ response?: GraphSettings }>(msg);
+      const resp = await new RetryManager(this.errorStore).callWS<{ response?: GraphSettings }>(hass, msg, {
+        errorId: "fetch:graph_settings",
+        errorMessage: t("error.graph_settings_failed"),
+      });
       return resp?.response ?? null;
     } catch (err) {
       console.warn("SPAN Panel: fresh graph settings fetch failed", err);
@@ -617,8 +726,16 @@ export class DashboardController {
     }
   }
 
+  /**
+   * Uncached read of the monitoring status of config entry `entryId`, for a
+   * circuit panel the Favorites view opens, and for one a refresh redraws. A
+   * read the integration refuses until the entry loads, or a lost connection
+   * cuts off (`isRefusedUntilEntryLoads`), is not retried and adds no error:
+   * the panel shows no status, and the sidebar dashboard redraws an open one as
+   * the entry loads.
+   */
   private async _fetchMonitoringStatusFresh(entryId: string | null): Promise<MonitoringStatus | null> {
-    if (!this._hass) return null;
+    const hass = this._drawnHass;
     try {
       const serviceData: Record<string, string> = {};
       if (entryId) serviceData.config_entry_id = entryId;
@@ -629,21 +746,24 @@ export class DashboardController {
         service_data: serviceData,
         return_response: true,
       };
-      const retry = this._errorStore ? new RetryManager(this._errorStore) : null;
-      const resp = retry
-        ? await retry.callWS<{ response?: MonitoringStatusResponse }>(this._hass, msg, {
-            errorId: "fetch:monitoring",
-            errorMessage: t("error.monitoring_failed"),
-          })
-        : await this._hass.callWS<{ response?: MonitoringStatusResponse }>(msg);
+      const resp = await new RetryManager(this.errorStore, { passThrough: isRefusedUntilEntryLoads }).callWS<{ response?: MonitoringStatusResponse }>(
+        hass,
+        msg,
+        {
+          errorId: "fetch:monitoring",
+          errorMessage: t("error.monitoring_failed"),
+        }
+      );
       return monitoringStatusFrom(resp?.response);
     } catch (err) {
-      console.warn("SPAN Panel: fresh monitoring status fetch failed", err);
+      if (!isRefusedUntilEntryLoads(err)) console.warn("SPAN Panel: fresh monitoring status fetch failed", err);
       return null;
     }
   }
 
   bindSlideConfirm(slideEl: Element, parent: Element | null): void {
+    // Drawn forbidden, where the user may operate none of the view's controls, it is never armed (`buildSlideConfirmHTML`).
+    if (slideEl.classList.contains("slide-confirm-forbidden")) return;
     const knob = slideEl.querySelector(".slide-confirm-knob") as HTMLElement | null;
     const textEl = slideEl.querySelector(".slide-confirm-text");
     if (!knob || !textEl) return;

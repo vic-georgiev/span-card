@@ -113,17 +113,14 @@ export class HouseTab {
   private _container: HTMLElement | null = null;
   private _house: House | null = null;
   private _hass: HomeAssistant | null = null;
-  private _errorStore: ErrorStore | null = null;
+
+  /** `errorStore` is the sidebar dashboard's, which shows what fails in each panel's tab. */
+  constructor(private readonly _errorStore: ErrorStore) {}
 
   set hass(hass: HomeAssistant | null) {
     this._hass = hass;
     for (const tab of this._tabs) tab.hass = hass;
     this._updateLive();
-  }
-
-  set errorStore(store: ErrorStore | null) {
-    this._errorStore = store;
-    for (const tab of this._tabs) tab.errorStore = store;
   }
 
   get active(): boolean {
@@ -156,8 +153,7 @@ export class HouseTab {
       section.appendChild(content);
       container.appendChild(section);
 
-      const tab = new DashboardTab();
-      tab.errorStore = this._errorStore;
+      const tab = new DashboardTab(this._errorStore);
       tab.hass = hass;
       this._tabs.push(tab);
       await tab.render(content, hass, panel.device_id ?? "", config, panel.entry_id);
