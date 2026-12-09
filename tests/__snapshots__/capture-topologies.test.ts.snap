@@ -613,8 +613,8 @@ exports[`the card over capture 'main32_r202633' > renders as before > header 1`]
       <div class="stat stat-downstream">
         <span class="stat-label">Feed-through</span>
         <div class="stat-row">
-          <span class="stat-value">--</span>
-          <span class="stat-unit">W</span>
+          <span class="stat-value">1.94</span>
+          <span class="stat-unit">kW</span>
         </div>
       </div>
       
@@ -641,7 +641,7 @@ exports[`the card over capture 'main32_r202633' > renders as before > sub-device
       <div class="sub-device sub-device-bess" data-subdev="nt-0000-panel_bess">
         <div class="sub-device-header">
           <span class="sub-device-type">Battery</span>
-          <span class="sub-device-name">Span Panel Battery</span>
+          <span class="sub-device-name">Tesla Powerwall 2 AC</span>
           <span class="sub-power-value"><strong>0</strong> <span class="power-unit">W</span></span>
           <button class="gear-icon subdevice-gear" data-subdev-id="nt-0000-panel_bess" style="color:#555;" title="Configure device">
             <span-icon icon="mdi:cog" style="--mdc-icon-size:16px;"></span-icon>
@@ -1173,8 +1173,8 @@ exports[`the card over capture 'main32_r202639' > renders as before > header 1`]
       <div class="stat stat-downstream">
         <span class="stat-label">Feed-through</span>
         <div class="stat-row">
-          <span class="stat-value">--</span>
-          <span class="stat-unit">W</span>
+          <span class="stat-value">2.70</span>
+          <span class="stat-unit">kW</span>
         </div>
       </div>
       
@@ -1201,7 +1201,7 @@ exports[`the card over capture 'main32_r202639' > renders as before > sub-device
       <div class="sub-device sub-device-bess" data-subdev="nt-9874-s7rxt_bess">
         <div class="sub-device-header">
           <span class="sub-device-type">Battery</span>
-          <span class="sub-device-name">Span Panel Battery</span>
+          <span class="sub-device-name">Tesla Powerwall 2 AC</span>
           <span class="sub-power-value"><strong>0</strong> <span class="power-unit">W</span></span>
           <button class="gear-icon subdevice-gear" data-subdev-id="nt-9874-s7rxt_bess" style="color:#555;" title="Configure device">
             <span-icon icon="mdi:cog" style="--mdc-icon-size:16px;"></span-icon>
@@ -2149,7 +2149,7 @@ exports[`the card over capture 'r202639-c' > renders as before > header 1`] = `
       <div class="stat stat-downstream">
         <span class="stat-label">Feed-through</span>
         <div class="stat-row">
-          <span class="stat-value">--</span>
+          <span class="stat-value">15</span>
           <span class="stat-unit">W</span>
         </div>
       </div>
@@ -2177,7 +2177,7 @@ exports[`the card over capture 'r202639-c' > renders as before > sub-devices 1`]
       <div class="sub-device sub-device-bess" data-subdev="xg-7814-15i6h_bess">
         <div class="sub-device-header">
           <span class="sub-device-type">Battery</span>
-          <span class="sub-device-name">Span Panel Battery</span>
+          <span class="sub-device-name">Tesla Powerwall 3</span>
           <span class="sub-power-value"><strong>0</strong> <span class="power-unit">W</span></span>
           <button class="gear-icon subdevice-gear" data-subdev-id="xg-7814-15i6h_bess" style="color:#555;" title="Configure device">
             <span-icon icon="mdi:cog" style="--mdc-icon-size:16px;"></span-icon>
